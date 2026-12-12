@@ -84,7 +84,8 @@ loginctl enable-linger "$TARGET_USER" >/dev/null 2>&1 || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
   sh -c 'systemctl --user daemon-reload; systemctl --user enable uuremote-native.service; systemctl --user restart uuremote-native.service' || true
 
-echo "[8/8] tune host (h264/cpu, no-blank now)"
+echo "[8/8] tune host (h264/cpu, no-blank now) + command"
+install -o root -g root -m 0755 "$HERE/scripts/uuyc" /usr/local/bin/uuyc
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-codec h264 >/dev/null 2>&1 || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-encoder cpu >/dev/null 2>&1 || true
 # apply no-blank to current display if present
@@ -105,16 +106,15 @@ Done (user: $TARGET_USER).
 - Window host (QR/ID): uuremote-server show
 EOF
 
-# Show QR for UU login when running interactively in a terminal.
+# Interactive login (QR / nomor HP guided) when running in a terminal.
 SIGNED_IN=$(runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server doctor 2>&1 | awk '/signed in/{print $3; exit}')
 if [ "${SIGNED_IN:-false}" != "true" ]; then
   if [ -t 0 ] || [ -t 1 ]; then
     echo ""
-    echo "=== Login UU (scan QR dengan app UU Remote) ==="
-    runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" timeout 180 uuremote-server login || true
+    echo "=== Login UU ==="
+    /usr/local/bin/uuyc login || true
   else
     echo ""
-    echo "Belum login UU. Jalankan di terminal untuk tampilkan QR:"
-    echo "  sudo -u $TARGET_USER uuremote-server login"
+    echo "Belum login UU. Jalankan: uuyc login"
   fi
 fi

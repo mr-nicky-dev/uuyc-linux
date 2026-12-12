@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TARGET_USER="${UU_TARGET_USER:-kali}"
+if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
+  TARGET_USER="$SUDO_USER"
+elif [[ ${EUID:-$(id -u)} -ne 0 ]]; then
+  TARGET_USER="$(id -un)"
+fi
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6 2>/dev/null || echo /home/$TARGET_USER)"
+TARGET_UID="$(id -u "$TARGET_USER" 2>/dev/null || echo 1000)"
+
+as_user() {
+  if [[ "$(id -un)" == "$TARGET_USER" ]]; then
+    env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" "$@"
+  else
+    runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" HOME="$TARGET_HOME" "$@"
+  fi
+}
+
+cmd_login() {
+  local mode="${1:-}"
+  echo ""
+  echo "UU Remote - Login"
+  echo "  1) Scan QR (scan dari app UU Remote)"
+  echo "  2) Nomor HP (kode negara + nomor + OTP di app, lalu bind QR)"
+  local choice=""
+  if [[ -n "$mode" ]]; then
+    choice="$mode"
+  else
+    read -r -p "Pilih [1/2]: " choice
+  fi
+
+  case "$choice" in
+    2|phone|nomor|hp|number)
+      local cc="" num="" otp=""
+      read -r -p "Kode negara (contoh 62): +" cc
+      cc="${cc#+}"; cc="${cc//[[:space:]]/}"; cc="${cc:-62}"
+      read -r -p "Nomor HP (tanpa 0 depan, contoh 81234567890): " num
+      num="${num//[[:space:]-]/}"; num="${num#0}"
+      echo ""
+      echo "Nomor: +${cc} ${num}"
+      echo "Langkah:"
+      echo "  1) Buka app UU Remote di HP"
+      echo "  2) Login pakai nomor HP -> pilih negara +${cc} -> masukkan ${num}"
+      echo "  3) Minta & masukkan OTP di app"
+      read -r -p "Masukkan OTP (jika ada, Enter untuk lanjut): " otp || true
+      if [[ -n "${otp:-}" ]]; then
+        echo "OTP diterima: ${otp} (verifikasi OTP dilakukan di app UU)."
+      fi
+      echo ""
+      echo "Setelah akun login di HP, scan QR di bawah untuk bind device Linux ini."
+      read -r -p "Tekan Enter untuk menampilkan QR..." _ || true
+      ;;
+    *)
+      echo ""
+      echo "Menampilkan QR..."
+      ;;
+  esac
+
+  echo ""
+  as_user uuremote-server login
+}
+
+cmd_status() { as_user uuremote-server doctor; }
+cmd_show() { as_user uuremote-server show; }
+cmd_restart() { as_user systemctl --user restart uuremote-native.service && echo "uuremote-native restarted"; }
+
+usage() {
+  cat <<EOF
+Usage: uuyc <command>
+
+Commands:
+  login     Login UU (pilih QR / nomor HP)
+  status    Cek status host
+  show      Buka window host (QR/device ID)
+  restart   Restart service host
+
+Contoh:
+  uuyc login
+  uuyc login 1
+  uuyc login 2
+EOF
+}
+
+case "${1:-}" in
+  login) shift; cmd_login "${1:-}" ;;
+  status|doctor) cmd_status ;;
+  show) cmd_show ;;
+  restart) cmd_restart ;;
+  ""|-h|--help|help) usage ;;
+  *) echo "unknown command: $1" >&2; usage; exit 2 ;;
+esac
