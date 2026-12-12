@@ -49,7 +49,7 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-nati
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-microphone.conf" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/microphone.conf"
 
-echo "[6/8] disable screensaver/idle blanking (keep session alive)"
+echo "[6/8] disable screensaver/idle blanking + keep sessions alive"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-autostart.desktop" \
   "$TARGET_HOME/.config/autostart/uuremote-native.desktop"
@@ -64,6 +64,18 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-screens
   "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-screensaver.xml"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-power-manager.xml" \
   "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
+
+# logind: never idle-kill sessions
+install -d /etc/systemd/logind.conf.d
+install -o root -g root -m 0644 "$HERE/scripts/logind.conf.d/99-uu-no-idle.conf" /etc/systemd/logind.conf.d/99-uu-no-idle.conf
+systemctl restart systemd-logind >/dev/null 2>&1 || true
+# xrdp-sesman: keep disconnected/idle sessions
+if [ -f /etc/xrdp/sesman.ini ]; then
+  sed -i 's/^KillDisconnected=.*/KillDisconnected=false/' /etc/xrdp/sesman.ini
+  sed -i 's/^DisconnectedTimeLimit=.*/DisconnectedTimeLimit=0/' /etc/xrdp/sesman.ini
+  sed -i 's/^IdleTimeLimit=.*/IdleTimeLimit=0/' /etc/xrdp/sesman.ini
+  systemctl restart xrdp-sesman >/dev/null 2>&1 || true
+fi
 
 echo "[7/8] enable services"
 systemctl daemon-reload
