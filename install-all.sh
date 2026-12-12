@@ -86,6 +86,20 @@ runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"
 install -o root -g root -m 0755 "$HERE/scripts/uuyc" /usr/local/bin/uuyc
+
+# Hostname: JN-SLJ-xxx (random) if still default
+CUR_HOST=$(hostnamectl --static 2>/dev/null || hostname)
+if [[ "$CUR_HOST" == "kali" || "$CUR_HOST" == "localhost" || -z "$CUR_HOST" ]]; then
+  NEW_HOST="JN-SLJ-$((RANDOM%900+100))"
+  hostnamectl set-hostname "$NEW_HOST" 2>/dev/null || true
+  echo "$NEW_HOST" > /etc/hostname
+  if grep -qE '^127\.0\.1\.1\b' /etc/hosts; then
+    sed -i "s/^127\.0\.1\.1\b.*/127.0.1.1\t$NEW_HOST/" /etc/hosts
+  else
+    echo -e "127.0.1.1\t$NEW_HOST" >> /etc/hosts
+  fi
+  echo "hostname set: $NEW_HOST"
+fi
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-codec h264 >/dev/null 2>&1 || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-encoder cpu >/dev/null 2>&1 || true
 # apply no-blank to current display if present
