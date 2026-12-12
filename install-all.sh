@@ -81,8 +81,15 @@ echo "[7/8] enable services"
 systemctl daemon-reload
 systemctl enable --now lightdm >/dev/null 2>&1 || systemctl restart lightdm
 loginctl enable-linger "$TARGET_USER" >/dev/null 2>&1 || true
-runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
-  sh -c 'systemctl --user daemon-reload; systemctl --user enable uuremote-native.service; systemctl --user restart uuremote-native.service' || true
+systemctl start "user@${TARGET_UID}.service" >/dev/null 2>&1 || true
+if systemctl --user -M "${TARGET_USER}@" status >/dev/null 2>&1; then
+  systemctl --user -M "${TARGET_USER}@" daemon-reload >/dev/null 2>&1 || true
+  systemctl --user -M "${TARGET_USER}@" enable uuremote-native.service >/dev/null 2>&1 || true
+  systemctl --user -M "${TARGET_USER}@" restart uuremote-native.service >/dev/null 2>&1 || true
+else
+  runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+    sh -c 'systemctl --user daemon-reload; systemctl --user enable uuremote-native.service; systemctl --user restart uuremote-native.service' || true
+fi
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"
 install -o root -g root -m 0755 "$HERE/scripts/uuyc" /usr/local/bin/uuyc
