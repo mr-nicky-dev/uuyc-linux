@@ -24,8 +24,10 @@ screen under XFCE/xrdp. A repack script is kept under `legacy/` for reference.
 ## Quick install (one-shot)
 
 ```bash
-sudo ./install-all.sh
+curl -fsSL https://raw.githubusercontent.com/mr-nicky-dev/uuyc-linux/main/install.sh | sudo bash
 ```
+
+Lokal (dari clone): `sudo ./install-all.sh`
 
 Installs everything in one go: native host (`uu-remote-linux`), **LightDM + Xvfb :0**
 login screen (user selection like Windows), two-way audio (mic+speaker), H.264/CPU,
