@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Disable screen blanking (UU remote)
+Exec=sh -c 'xset s off s noblank -dpms 2>/dev/null || true'
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
