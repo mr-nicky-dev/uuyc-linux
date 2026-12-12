@@ -62,6 +62,30 @@ cmd_login() {
   as_user uuremote-server login
 }
 
+cmd_logout() {
+  local force="${1:-}"
+  if [[ "$force" != "-y" && "$force" != "--force" ]]; then
+    read -r -p "Keluar akun UU di device ini? [y/N]: " ans
+    case "${ans:-}" in y|Y|yes|YES) ;; *) echo "Batal."; return 1 ;; esac
+  fi
+  as_user python3 - <<'PY'
+import json, os
+p=os.path.expanduser('~/.config/uuremote/config.json')
+if not os.path.exists(p):
+    print('config tidak ada'); raise SystemExit(0)
+d=json.load(open(p))
+removed=[]
+for k in ['token','csrf','user_id','account_name']:
+    if k in d:
+        d.pop(k,None); removed.append(k)
+open(p,'w').write(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
+os.chmod(p,0o600)
+print('removed: ' + (','.join(removed) if removed else '(none)'))
+PY
+  as_user systemctl --user restart uuremote-native.service >/dev/null 2>&1 || true
+  echo "Akun UU keluar. Login lagi: uuyc login"
+}
+
 cmd_status() { as_user uuremote-server doctor; }
 cmd_show() { as_user uuremote-server show; }
 cmd_restart() { as_user systemctl --user restart uuremote-native.service && echo "uuremote-native restarted"; }
@@ -72,19 +96,20 @@ Usage: uuyc <command>
 
 Commands:
   login     Login UU (pilih QR / nomor HP)
+  logout    Keluar akun UU (hapus token lokal)
   status    Cek status host
   show      Buka window host (QR/device ID)
   restart   Restart service host
 
 Contoh:
   uuyc login
-  uuyc login 1
-  uuyc login 2
+  uuyc logout
 EOF
 }
 
 case "${1:-}" in
   login) shift; cmd_login "${1:-}" ;;
+  logout|signout|keluar) shift; cmd_logout "${1:-}" ;;
   status|doctor) cmd_status ;;
   show) cmd_show ;;
   restart) cmd_restart ;;
