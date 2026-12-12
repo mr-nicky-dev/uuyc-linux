@@ -104,3 +104,17 @@ Done (user: $TARGET_USER).
 - Cek: systemctl is-active lightdm; systemctl --user -M ${TARGET_USER}@ is-active uuremote-native.service
 - Window host (QR/ID): uuremote-server show
 EOF
+
+# Show QR for UU login when running interactively in a terminal.
+SIGNED_IN=$(runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server doctor 2>&1 | awk '/signed in/{print $3; exit}')
+if [ "${SIGNED_IN:-false}" != "true" ]; then
+  if [ -t 0 ] || [ -t 1 ]; then
+    echo ""
+    echo "=== Login UU (scan QR dengan app UU Remote) ==="
+    runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" timeout 180 uuremote-server login || true
+  else
+    echo ""
+    echo "Belum login UU. Jalankan di terminal untuk tampilkan QR:"
+    echo "  sudo -u $TARGET_USER uuremote-server login"
+  fi
+fi
