@@ -23,7 +23,7 @@ cmd_login() {
   echo ""
   echo "UU Remote - Login"
   echo "  1) Scan QR (scan dari app UU Remote)"
-  echo "  2) Nomor HP (kode negara + nomor + OTP di app, lalu bind QR)"
+  echo "  2) Nomor HP (login di app HP, lalu bind device pakai QR)"
   local choice=""
   if [[ -n "$mode" ]]; then
     choice="$mode"
@@ -33,24 +33,20 @@ cmd_login() {
 
   case "$choice" in
     2|phone|nomor|hp|number)
-      local cc="" num="" otp=""
+      local cc="" num=""
       read -r -p "Kode negara (contoh 62): +" cc
       cc="${cc#+}"; cc="${cc//[[:space:]]/}"; cc="${cc:-62}"
       read -r -p "Nomor HP (tanpa 0 depan, contoh 81234567890): " num
       num="${num//[[:space:]-]/}"; num="${num#0}"
       echo ""
       echo "Nomor: +${cc} ${num}"
-      echo "Langkah:"
+      echo "Langkah (OTP dikirim/diisi di app UU, BUKAN di terminal ini):"
       echo "  1) Buka app UU Remote di HP"
-      echo "  2) Login pakai nomor HP -> pilih negara +${cc} -> masukkan ${num}"
-      echo "  3) Minta & masukkan OTP di app"
-      read -r -p "Masukkan OTP (jika ada, Enter untuk lanjut): " otp || true
-      if [[ -n "${otp:-}" ]]; then
-        echo "OTP diterima: ${otp} (verifikasi OTP dilakukan di app UU)."
-      fi
+      echo "  2) Login pakai nomor HP -> negara +${cc} -> nomor ${num}"
+      echo "  3) Minta OTP di app lalu masukkan OTP di app"
+      echo "  4) Setelah akun login di HP, scan QR di bawah untuk bind device Linux ini"
       echo ""
-      echo "Setelah akun login di HP, scan QR di bawah untuk bind device Linux ini."
-      read -r -p "Tekan Enter untuk menampilkan QR..." _ || true
+      read -r -p "Tekan Enter untuk menampilkan QR bind..." _ || true
       ;;
     *)
       echo ""
