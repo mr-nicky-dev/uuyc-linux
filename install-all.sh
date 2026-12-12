@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# One-shot installer: UU Remote native host + LightDM login screen (:0) + no-idle.
+# Run: sudo ./install-all.sh
+set -euo pipefail
+
+VER="${UU_REMOTE_VERSION:-0.2.83}"
+TARGET_USER="${SUDO_USER:-${UU_TARGET_USER:-kali}}"
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+TARGET_UID="$(id -u "$TARGET_USER")"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
+if [[ $EUID -ne 0 ]]; then echo "error: run as root (sudo $0)" >&2; exit 1; fi
+if [[ -z "${TARGET_HOME:-}" ]]; then echo "error: user '$TARGET_USER' not found" >&2; exit 1; fi
+
+case "$(dpkg --print-architecture)" in
+  amd64) DEB_ARCH=amd64 ;;
+  arm64) DEB_ARCH=arm64 ;;
+  *) echo "error: unsupported architecture $(dpkg --print-architecture)" >&2; exit 1 ;;
+esac
+
+echo "[1/8] dependencies"
+apt-get install -y \
+  libopus0 pulseaudio-utils ca-certificates curl ffmpeg \
+  lightdm lightdm-gtk-greeter xvfb x11-utils accountsservice \
+  xdotool imagemagick >/dev/null
+
+echo "[2/8] download uu-remote-linux v$VER"
+REL="https://github.com/VallierDev/uu-remote-linux/releases/download/v${VER}"
+DEB="uu-remote-linux_${VER}_${DEB_ARCH}.deb"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+curl -fsSL -o "$TMP/$DEB" "$REL/$DEB"
+curl -fsSL -o "$TMP/$DEB.sha256" "$REL/$DEB.sha256"
+( cd "$TMP" && sha256sum -c "$DEB.sha256" )
+
+echo "[3/8] install package"
+apt-get install -y "$TMP/$DEB" >/dev/null
+
+echo "[4/8] LightDM + Xvfb :0 (login/user-select screen)"
+install -d /etc/lightdm/lightdm.conf.d
+install -o root -g root -m 0755 "$HERE/scripts/lightdm-xvfb" /usr/local/sbin/lightdm-xvfb
+install -o root -g root -m 0644 "$HERE/scripts/50-uu-headless.conf" /etc/lightdm/lightdm.conf.d/50-uu-headless.conf
+install -o root -g root -m 0755 "$HERE/scripts/uu-wait-x11" /usr/local/bin/uu-wait-x11
+
+echo "[5/8] UU host service (user=$TARGET_USER, capture :0, mic+audio on)"
+install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native.service" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-microphone.conf" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/microphone.conf"
+
+echo "[6/8] disable screensaver/idle blanking (keep session alive)"
+install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-autostart.desktop" \
+  "$TARGET_HOME/.config/autostart/uuremote-native.desktop"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-screensaver.desktop.disabled" \
+  "$TARGET_HOME/.config/autostart/xfce4-screensaver.desktop"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uu-no-screensaver.desktop" \
+  "$TARGET_HOME/.config/autostart/uu-no-screensaver.desktop"
+install -o root -g root -m 0644 "$HERE/scripts/uu-no-screensaver.sh" /etc/profile.d/uu-no-screensaver.sh
+
+install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-screensaver.xml" \
+  "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-screensaver.xml"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-power-manager.xml" \
+  "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
+
+echo "[7/8] enable services"
+systemctl daemon-reload
+systemctl enable --now lightdm >/dev/null 2>&1 || systemctl restart lightdm
+loginctl enable-linger "$TARGET_USER" >/dev/null 2>&1 || true
+runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+  sh -c 'systemctl --user daemon-reload; systemctl --user enable uuremote-native.service; systemctl --user restart uuremote-native.service' || true
+
+echo "[8/8] tune host (h264/cpu, no-blank now)"
+runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-codec h264 >/dev/null 2>&1 || true
+runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-encoder cpu >/dev/null 2>&1 || true
+# apply no-blank to current display if present
+if [ -S /tmp/.X11-unix/X0 ]; then
+  runuser -u "$TARGET_USER" -- env DISPLAY=:0 xset s off s noblank -dpms >/dev/null 2>&1 || true
+fi
+pkill -9 -u "$TARGET_USER" -f xfce4-screensaver >/dev/null 2>&1 || true
+pkill -9 -u "$TARGET_USER" -f light-locker >/dev/null 2>&1 || true
+
+cat <<EOF
+
+Done (user: $TARGET_USER).
+- Buka client UU -> tampil layar login LightDM (pilih user / Other...), seperti Windows.
+- Setelah logout, greeter tetap tampil (bisa login lagi via UU).
+- Mic: aktifkan mic di client; pilih input "UU-Remote-Microphone" di Linux.
+- Audio host->client: otomatis (Opus).
+- Cek: systemctl is-active lightdm; systemctl --user -M ${TARGET_USER}@ is-active uuremote-native.service
+- Window host (QR/ID): uuremote-server show
+EOF

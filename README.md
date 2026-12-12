@@ -21,14 +21,15 @@ the installer downloads the third-party native host from its upstream release.
 The **official uuyc 4.50 client is abandoned here**: it hangs on its splash
 screen under XFCE/xrdp. A repack script is kept under `legacy/` for reference.
 
-## Quick install (native host)
+## Quick install (one-shot)
 
 ```bash
-sudo ./install-uuremote-native.sh
+sudo ./install-all.sh
 ```
 
-It downloads the upstream `.deb`, verifies its `sha256`, installs it, sets up
-the microphone drop-in, the XFCE autostart, and pins H.264/CPU.
+Installs everything in one go: native host (`uu-remote-linux`), **LightDM + Xvfb :0**
+login screen (user selection like Windows), two-way audio (mic+speaker), H.264/CPU,
+and disables screensaver/idle blank so the session stays alive.
 
 Then:
 
