@@ -1,0 +1,5 @@
+#!/bin/sh
+# LightDM xserver-command wrapper: headless Xvfb on :0 for UU Remote capture.
+# LightDM appends Xorg-style args (vt, -auth, ...); Xvfb rejects them, so we
+# ignore all arguments and start a fixed virtual display.
+exec /usr/bin/Xvfb :0 -screen 0 1364x768x24 -ac -nolisten tcp

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Wait until an X display answers before starting the UU host.
+# usage: uu-wait-x11 [display] [timeout_seconds]
+display="${1:-:0}"
+tries="${2:-120}"
+i=0
+while [ "$i" -lt "$tries" ]; do
+  if DISPLAY="$display" xdpyinfo >/dev/null 2>&1; then
+    exit 0
+  fi
+  i=$((i + 1))
+  sleep 1
+done
+echo "uu-wait-x11: timed out waiting for X display $display" >&2
+exit 1

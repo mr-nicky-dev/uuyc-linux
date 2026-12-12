@@ -72,3 +72,13 @@ systemctl --user restart uuremote-native.service
 ## Official uuyc hangs on splash
 
 Known. Use the native host. The repack script exists only for reference.
+
+## "Pilih user" / login screen (seperti Windows)
+
+Setup (sekali):
+```bash
+sudo ./scripts/install-login-greeter.sh
+```
+- Menjalankan LightDM + Xvfb `:0` dengan greeter (daftar user / Other).
+- UU host capture `:0`, jadi saat logout desktop, client tetap lihat layar login dan bisa masuk lagi.
+- `xrdp` (:10) adalah sesi terpisah; gunakan UU untuk login ke `:0`.

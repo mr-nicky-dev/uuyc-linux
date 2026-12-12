@@ -67,3 +67,13 @@ docs/
 ## License
 
 No license chosen yet. Add one before publishing (e.g. MIT for the scripts).
+
+## Layar pilih user / login (seperti Windows)
+Agar saat logout UU tidak "bingung/no desktop" dan bisa pilih user untuk login:
+```bash
+sudo ./scripts/install-login-greeter.sh
+```
+- Menjalankan **LightDM** di **Xvfb `:0`** (greeter dengan daftar user / *Other...*).
+- Host UU capture `:0` → setelah logout, client tetap melihat layar login dan bisa masuk lagi.
+- **xrdp `:10`** tetap terpisah (sesi cadangan). Gunakan UU untuk desktop `:0`.
+- Catatan: audio/mic/terminal milik akun yang menjalankan host (`kali`). Xvfb memakai `-ac` (akses X lokal; OK untuk VM single-tenant).

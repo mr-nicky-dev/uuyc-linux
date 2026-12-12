@@ -1,0 +1,13 @@
+[Unit]
+Description=UU Remote Linux host (unofficial, LightDM/Xvfb :0)
+
+[Service]
+Environment=RUST_LOG=info
+Environment=DISPLAY=:0
+ExecStartPre=/usr/local/bin/uu-wait-x11 :0 180
+ExecStart=/usr/bin/uuremote-server
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
