@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Install the native uu-remote-linux host for the current XFCE user.
+# Tested on Kali Rolling (X11/XFCE over xrdp). Run with sudo.
+set -euo pipefail
+
+VER="${UU_REMOTE_VERSION:-0.2.83}"
+TARGET_USER="${SUDO_USER:-${UU_TARGET_USER:-kali}}"
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+TARGET_UID="$(id -u "$TARGET_USER")"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
+if [[ $EUID -ne 0 ]]; then
+  echo "error: run as root (sudo $0)" >&2
+  exit 1
+fi
+if [[ -z "${TARGET_HOME:-}" ]]; then
+  echo "error: user '$TARGET_USER' not found" >&2
+  exit 1
+fi
+
+case "$(dpkg --print-architecture)" in
+  amd64) DEB_ARCH=amd64 ;;
+  arm64) DEB_ARCH=arm64 ;;
+  *) echo "error: unsupported architecture $(dpkg --print-architecture)" >&2; exit 1 ;;
+esac
+
+REL="https://github.com/VallierDev/uu-remote-linux/releases/download/v${VER}"
+DEB="uu-remote-linux_${VER}_${DEB_ARCH}.deb"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+echo "[1/6] dependencies"
+apt-get install -y libopus0 pulseaudio-utils ca-certificates curl >/dev/null
+
+echo "[2/6] download $DEB"
+curl -fsSL -o "$TMP/$DEB" "$REL/$DEB"
+curl -fsSL -o "$TMP/$DEB.sha256" "$REL/$DEB.sha256"
+( cd "$TMP" && sha256sum -c "$DEB.sha256" )
+
+echo "[3/6] install package"
+apt-get install -y "$TMP/$DEB"
+
+echo "[4/6] audio drop-in (UU_MICROPHONE=1, UU_AUDIO=1)"
+install -d -o "$TARGET_USER" -g "$TARGET_USER" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+  "$HERE/scripts/uuremote-native-microphone.conf" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/microphone.conf"
+
+echo "[5/6] XFCE autostart (restart host at every login)"
+install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+  "$HERE/scripts/uuremote-native-autostart.desktop" \
+  "$TARGET_HOME/.config/autostart/uuremote-native.desktop"
+
+echo "[6/6] pin H.264 + CPU encoder"
+runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+  uuremote-server set-codec h264 >/dev/null 2>&1 || true
+runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+  uuremote-server set-encoder cpu >/dev/null 2>&1 || true
+
+# Start now if a DISPLAY :10 session already exists.
+if [[ -S /tmp/.X11-unix/X10 ]]; then
+  runuser -u "$TARGET_USER" -- env \
+    XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+    DISPLAY=:10.0 XAUTHORITY="$TARGET_HOME/.Xauthority" \
+    sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY; systemctl --user restart uuremote-native.service' || true
+fi
+
+cat <<EOF
+
+Done. Installed for user '$TARGET_USER'.
+  - Open host window : uuremote-server show
+  - Scan QR / enter device ID in the UU client
+  - Enable speaker + microphone on the client side
+  - Linux mic source  : UU-Remote-Microphone
+  - The host auto-restarts on every XFCE login.
+EOF

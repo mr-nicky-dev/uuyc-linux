@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Launcher for the official NetEase uuyc client.
+# LEGACY: the GUI may hang on its splash screen under XFCE/xrdp.
+set -euo pipefail
+
+export LD_LIBRARY_PATH="/opt/uuyc/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+# Software GL helps on VMs without a render node (no /dev/dri/renderD128).
+export LIBGL_ALWAYS_SOFTWARE=1
+export QT_XCB_GL_INTEGRATION=none
+export QT_QPA_PLATFORM=xcb
+
+exec /opt/uuyc/uuyc "$@"

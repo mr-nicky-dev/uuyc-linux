@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=UU Remote native host
+Comment=Start the unofficial uu-remote-linux host for this session
+Exec=sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY; systemctl --user restart uuremote-native.service'
+Terminal=false
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

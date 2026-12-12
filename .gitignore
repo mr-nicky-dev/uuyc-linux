@@ -1,0 +1,28 @@
+# packages / archives
+*.deb
+*.rpm
+*.tar.gz
+*.tar.xz
+*.zip
+
+# runtime / secrets (never commit)
+config.json
+host_settings.json
+*.token
+*.secret
+.env
+secrets*
+
+# logs / captures / screenshots
+*.log
+*.xwd
+*.png
+*.jpg
+*.jpeg
+*.mp4
+*.wav
+
+# misc
+*.pid
+*.lock
+.DS_Store
