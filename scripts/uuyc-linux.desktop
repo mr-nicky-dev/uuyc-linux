@@ -5,6 +5,7 @@ GenericName=Remote support
 Comment=Device list, remote assistance, and this device's ID/code
 Exec=uuyc viewer
 Icon=uuyc-linux
+StartupWMClass=uuremote-viewer
 Terminal=false
 Categories=Network;RemoteAccess;
 Keywords=uuyc;remote;assist;UU;

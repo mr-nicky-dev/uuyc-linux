@@ -45,6 +45,15 @@ for size in 48 128 256; do
   chmod 0644 "/usr/share/icons/hicolor/${size}x${size}/apps/uuyc-linux.png"
   chown root:root "/usr/share/icons/hicolor/${size}x${size}/apps/uuyc-linux.png"
 done
+# The viewer sets its window/taskbar icon by name "uu-remote-linux", so that
+# SVG from the package is replaced with our logo (backup kept once).
+brand_svg=/usr/share/icons/hicolor/scalable/apps/uu-remote-linux.svg
+if [ -f "$brand_svg" ]; then
+  install -d /usr/local/share/uuyc
+  [ -f /usr/local/share/uuyc/uu-remote-linux.svg.orig ] || \
+    cp "$brand_svg" /usr/local/share/uuyc/uu-remote-linux.svg.orig
+fi
+install -o root -g root -m 0644 "$HERE/assets/uuyc-linux.svg" "$brand_svg"
 install -o root -g root -m 0644 "$HERE/scripts/uuyc-linux.desktop" /usr/share/applications/uuyc-linux.desktop
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-rename-window.py" /usr/local/bin/uuyc-rename-window
 /usr/local/bin/uuyc-rename-window >/dev/null 2>&1 || true

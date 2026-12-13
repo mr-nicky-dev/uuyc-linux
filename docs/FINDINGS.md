@@ -131,10 +131,19 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
   (`UU Remote Linux host (unofficial)`). `scripts/uuyc-rename-window.py`
   replaces it with `uuyc Linux` in place (NUL padded, same file size) and
   keeps a backup at `/usr/local/share/uuyc/uuremote-server.orig`.
-- The launcher `uuyc Linux` (`scripts/uuyc-linux.desktop`) runs `uuyc show`.
-  The icon `assets/uuyc-linux.png` is the blue propeller + Tux artwork from
+- The launcher `uuyc Linux` (`scripts/uuyc-linux.desktop`) runs `uuyc viewer`
+  (device list). `uuyc show` opens the host panel.
+- The icon `assets/uuyc-linux.png` is the blue propeller + Tux artwork from
   `~/Downloads` (1254x1254, transparent background, stored as-is). The
   installer makes 48/128/256 px copies in `hicolor` with ImageMagick.
+- The titlebar and taskbar icon come from the window itself, not the desktop
+  file: the viewer asks for icon name `uu-remote-linux`, which the package
+  ships as `/usr/share/icons/hicolor/scalable/apps/uu-remote-linux.svg`.
+  The installer overwrites that SVG with `assets/uuyc-linux.svg` (the same
+  PNG embedded as base64) and keeps the vendor file at
+  `/usr/local/share/uuyc/uu-remote-linux.svg.orig`. Run
+  `gtk-update-icon-cache -f -t /usr/share/icons/hicolor` after the change and
+  restart the viewer; the panel keeps the old icon in memory until then.
 
 ### Host display follows the session
 
