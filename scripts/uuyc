@@ -251,6 +251,23 @@ cmd_display() {
   start_host
 }
 
+# Daftar device di akun (server), tanpa perlu jendela viewer.
+cmd_devices() {
+  local helper
+  helper="$(phone_helper)"
+  if [[ -z "$helper" || ! -e "$helper" ]]; then
+    echo "error: helper '$helper' tidak ada (pasang: sudo ./install-all.sh)" >&2
+    return 1
+  fi
+  as_user "$helper" devices
+}
+
+# Buka aplikasi viewer (daftar device + connect ke PC lain).
+cmd_viewer() {
+  as_user sh -c 'mkdir -p "$HOME/.cache/uuyc"; setsid nohup uuremote-viewer ui >"$HOME/.cache/uuyc/viewer.log" 2>&1 </dev/null &'
+  echo "Viewer dibuka. Kalau kosong, cek log: $TARGET_HOME/.cache/uuyc/viewer.log"
+}
+
 cmd_show() {
   local cur="${DISPLAY:-}"
   cur="${cur%%.*}"
@@ -278,6 +295,8 @@ Commands:
   logout    Keluar akun UU (hapus token lokal)
   status    Cek service, display, akun, dan packet loss
   show      Buka window host (pindah ke layar Anda bila perlu)
+  viewer    Buka aplikasi viewer (daftar device / remote PC lain)
+  devices   Tampilkan daftar device akun ini dari server
   display   Pindahkan host ke layar tertentu (contoh: uuyc display :0)
   start     Start host (butuh display :0)
   restart   Restart service host
@@ -295,6 +314,8 @@ case "${1:-}" in
   logout|signout|keluar) shift; cmd_logout "${1:-}" ;;
   status|doctor) cmd_status ;;
   show) cmd_show ;;
+  viewer) cmd_viewer ;;
+  devices|device) cmd_devices ;;
   display) shift; cmd_display "${1:-}" ;;
   start) start_host ;;
   restart) cmd_restart ;;

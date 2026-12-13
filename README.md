@@ -26,7 +26,8 @@ screen under XFCE/xrdp. A repack script is kept under `legacy/` for reference.
 
 Commands: `uuyc login` (QR/phone, then starts the host), `uuyc status`
 (service, display, account, packet loss), `uuyc show`, `uuyc restart`,
-`uuyc logout`.
+`uuyc logout`, `uuyc devices` (device list from the server), `uuyc viewer`
+(open the viewer app).
 
 ## Quick install (one-shot)
 

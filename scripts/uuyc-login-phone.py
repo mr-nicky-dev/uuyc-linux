@@ -61,12 +61,14 @@ def sign(method: str, path: str, headers: dict, body: bytes) -> str:
     return hmac.new(SIGN_KEY, msg, hashlib.sha256).hexdigest()
 
 
-def api(path: str, payload: dict) -> dict:
+def api(path: str, payload: dict, method: str = "POST", signed_headers_extra: dict = None) -> dict:
     cfg = load_config()
     for key in ("client_id", "device_id", "system_id"):
         if not cfg.get(key):
             die(f"config tidak punya {key}. Jalankan: uuyc start (host mendaftarkan device)")
-    body = json.dumps(payload, separators=(",", ":")).encode()
+    body = json.dumps(payload, separators=(",", ":")).encode() if payload is not None else b""
+    if method == "GET":
+        body = b""
     headers = {
         "x-param-chn": "gwqd",
         "x-param-client-id": cfg["client_id"],
@@ -80,13 +82,21 @@ def api(path: str, payload: dict) -> dict:
         "x-param-vn": CLIENT_VERSION_NAME,
         "x-param-ts": str(int(time.time())),
     }
-    headers["x-param-sign"] = sign("POST", path, headers, body)
+    if signed_headers_extra:
+        headers.update({k: str(v) for k, v in signed_headers_extra.items() if v})
+    headers["x-param-sign"] = sign(method, path, headers, body)
     headers.update({
         "Content-Type": "application/json",
         "Accept": "application/json",
         "User-Agent": USER_AGENT,
     })
-    req = urllib.request.Request(BASE + path, data=body, headers=headers, method="POST")
+    cfg_token = load_config()
+    if cfg_token.get("token"):
+        headers["Authorization"] = "Bearer " + str(cfg_token["token"])
+    if cfg_token.get("csrf"):
+        headers["X-CSRF-TOKEN"] = str(cfg_token["csrf"])
+    req = urllib.request.Request(BASE + path, data=body if method != "GET" else None,
+                                 headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
             data = resp.read()
@@ -131,6 +141,26 @@ def save_login(token: str, user_id: str):
     os.replace(tmp, path)
 
 
+def cmd_devices(args):
+    res = api("/api/v1/device/list", {}, method="GET", signed_headers_extra={"x-param-user-id": load_config().get("user_id", "")})
+    data = res.get("data") or {}
+    cur = data.get("current_device") or {}
+    rows = []
+    if cur:
+        rows.append((cur.get("alias") or "(tanpa nama)", str(cur.get("device_id", "")),
+                     str(cur.get("status", "")), "device ini"))
+    for d in data.get("my_binded_devices") or []:
+        rows.append((d.get("alias") or "(tanpa nama)", str(d.get("device_id", "")),
+                     str(d.get("status", "")), "akun"))
+    if not rows:
+        print("Tidak ada device di akun ini.")
+        return
+    width = max(len(r[0]) for r in rows)
+    print(f"{'nama'.ljust(width)}  {'status':<12}  {'sumber':<10}  id")
+    for name, dev, status, src in rows:
+        print(f"{name.ljust(width)}  {status:<12}  {src:<10}  {dev}")
+
+
 def cmd_send(args):
     api("/api/v1/security/mobile/code", {
         "country_code": args.country_code,
@@ -167,12 +197,18 @@ def main():
     add_common(p_send)
     p_send.set_defaults(func=cmd_send)
 
+    p_devices = sub.add_parser("devices", help="tampilkan daftar device akun ini")
+    p_devices.set_defaults(func=cmd_devices)
+
     p_login = sub.add_parser("login", help="tukar kode OTP jadi token login")
     add_common(p_login)
     p_login.add_argument("--code", required=True)
     p_login.set_defaults(func=cmd_login)
 
     args = parser.parse_args()
+    if args.cmd == "devices":
+        args.func(args)
+        return
     args.country_code = args.country_code.lstrip("+")
     args.mobile = args.mobile.replace(" ", "").replace("-", "").lstrip("0")
     if not args.mobile.isdigit() or not args.country_code.isdigit():

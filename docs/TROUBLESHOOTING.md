@@ -119,6 +119,25 @@ systemctl --user import-environment DISPLAY XAUTHORITY
 systemctl --user restart uuremote-native.service
 ```
 
+## Daftar device kosong di viewer
+
+Cek dulu dari terminal, tanpa GUI:
+
+```bash
+uuyc devices
+```
+
+Harus tampil nama, status, dan id device. Kalau daftar ini ada tetapi viewer
+kosong, buka viewer lewat perintah (log ikut ditulis):
+
+```bash
+uuyc viewer
+cat ~/.cache/uuyc/viewer.log
+```
+
+Penyebab umum: token akun kedaluwarsa (`uuyc login` ulang) atau viewer dibuka
+sebelum login selesai (tutup lalu buka lagi).
+
 ## Klik "uuyc Linux" tidak membuka apa-apa
 
 Jendela host dibuka di layar yang di-capture host. Bila Anda login di sesi

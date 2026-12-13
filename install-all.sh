@@ -49,17 +49,24 @@ install -o root -g root -m 0644 "$HERE/scripts/uuyc-linux.desktop" /usr/share/ap
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-rename-window.py" /usr/local/bin/uuyc-rename-window
 /usr/local/bin/uuyc-rename-window >/dev/null 2>&1 || true
 # The package ships its own "UU Remote Linux Host" and "... Viewer" entries.
-# Hide both: our "uuyc Linux" entry replaces the host one.
-for entry in /usr/share/applications/uu-remote-linux.desktop \
-             /usr/share/applications/uu-remote-linux-viewer.desktop; do
-  [ -f "$entry" ] || continue
-  [ -f "$entry.orig-vendor" ] || cp "$entry" "$entry.orig-vendor"
-  if grep -q '^NoDisplay=' "$entry"; then
-    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$entry"
+# Hide the host one (our "uuyc Linux" replaces it) and relabel the viewer.
+host_entry=/usr/share/applications/uu-remote-linux.desktop
+viewer_entry=/usr/share/applications/uu-remote-linux-viewer.desktop
+if [ -f "$host_entry" ]; then
+  [ -f "$host_entry.orig-vendor" ] || cp "$host_entry" "$host_entry.orig-vendor"
+  if grep -q '^NoDisplay=' "$host_entry"; then
+    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$host_entry"
   else
-    echo 'NoDisplay=true' >> "$entry"
+    echo 'NoDisplay=true' >> "$host_entry"
   fi
-done
+fi
+if [ -f "$viewer_entry" ]; then
+  [ -f "$viewer_entry.orig-vendor" ] || cp "$viewer_entry" "$viewer_entry.orig-vendor"
+  sed -i -e 's/^NoDisplay=.*/NoDisplay=false/' \
+         -e 's/^Name=.*/Name=uuyc Linux Viewer/' \
+         -e 's/^Name\[en\]=.*/Name[en]=uuyc Linux Viewer/' "$viewer_entry"
+  grep -q '^NoDisplay=' "$viewer_entry" || echo 'NoDisplay=false' >> "$viewer_entry"
+fi
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
 
