@@ -50,18 +50,45 @@ def load_config() -> dict:
         return json.load(fh)
 
 
+class ApiError(Exception):
+    def __init__(self, status: int, code, msg: str):
+        super().__init__(msg)
+        self.status = status
+        self.code = code
+        self.msg = msg
+
+    def __str__(self) -> str:
+        if self.status:
+            return f"ditolak server (HTTP {self.status}): {self.msg}"
+        return self.msg
+
+
 def die(msg: str, code: int = 1):
     print(msg, file=sys.stderr)
     raise SystemExit(code)
 
 
 def sign(method: str, path: str, headers: dict, body: bytes) -> str:
+    # The path is signed with its query string, as the official client does.
     canon = "&".join(f"{k}={v}" for k, v in sorted(headers.items()))
     msg = method.encode() + path.encode() + canon.encode() + body
     return hmac.new(SIGN_KEY, msg, hashlib.sha256).hexdigest()
 
 
-def api(path: str, payload: dict, method: str = "POST", signed_headers_extra: dict = None) -> dict:
+def debug_log(text: str) -> None:
+    """Record result codes only, never tokens or account data."""
+    root = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    path = os.path.join(root, "uuyc", "login.log")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {text}\n")
+    except OSError:
+        pass
+
+
+def api(path: str, payload: dict, method: str = "POST", signed_headers_extra: dict = None,
+        token: str = None, user_id: str = None) -> dict:
     cfg = load_config()
     for key in ("client_id", "device_id", "system_id"):
         if not cfg.get(key):
@@ -74,14 +101,21 @@ def api(path: str, payload: dict, method: str = "POST", signed_headers_extra: di
         "x-param-client-id": cfg["client_id"],
         "x-param-cnt": "CN",
         "x-param-device-id": cfg["device_id"],
+        "x-param-system-id": cfg["system_id"],
         "x-param-lang": "zh-CN",
+        "x-param-opr": "None",
         "x-param-pkgn": "com.netease.gameviewer",
         "x-param-plat": "1",
-        "x-param-system-id": cfg["system_id"],
+        "x-param-rel": "prod",
         "x-param-vc": CLIENT_VERSION_CODE,
         "x-param-vn": CLIENT_VERSION_NAME,
         "x-param-ts": str(int(time.time())),
     }
+    cfg_token = load_config()
+    if user_id is not None:
+        headers["x-param-user-id"] = str(user_id)
+    elif cfg_token.get("user_id"):
+        headers["x-param-user-id"] = str(cfg_token["user_id"])
     if signed_headers_extra:
         headers.update({k: str(v) for k, v in signed_headers_extra.items() if v})
     headers["x-param-sign"] = sign(method, path, headers, body)
@@ -90,11 +124,13 @@ def api(path: str, payload: dict, method: str = "POST", signed_headers_extra: di
         "Accept": "application/json",
         "User-Agent": USER_AGENT,
     })
-    cfg_token = load_config()
-    if cfg_token.get("token"):
-        headers["Authorization"] = "Bearer " + str(cfg_token["token"])
-    if cfg_token.get("csrf"):
-        headers["X-CSRF-TOKEN"] = str(cfg_token["csrf"])
+    tok = token if token is not None else cfg_token.get("token")
+    if tok:
+        headers["Authorization"] = "Bearer " + str(tok)
+        csrf = jwt_claim(str(tok), "csrf") or cfg_token.get("csrf")
+        if csrf:
+            headers["X-CSRF-TOKEN"] = str(csrf)
+            headers["Cookie"] = f"nrd_access_token={tok}; nrd_csrf_access_token={csrf}"
     req = urllib.request.Request(BASE + path, data=body if method != "GET" else None,
                                  headers=headers, method=method)
     try:
@@ -106,9 +142,13 @@ def api(path: str, payload: dict, method: str = "POST", signed_headers_extra: di
             parsed = json.loads(data)
         except ValueError:
             parsed = {}
-        die(f"ditolak server (HTTP {exc.code}): {parsed.get('msg') or data[:200]!r}")
+        msg = parsed.get("msg") or repr(data[:200])
+        debug_log(f"{method} {path.split('?')[0]} http={exc.code} code={parsed.get('code')} msg={msg}")
+        raise ApiError(exc.code, parsed.get("code"), msg)
+    except ApiError:
+        raise
     except Exception as exc:  # network, TLS, DNS
-        die(f"tidak bisa menghubungi {BASE}: {exc}")
+        raise ApiError(0, None, f"tidak bisa menghubungi {BASE}: {exc}")
     try:
         return json.loads(data)
     except ValueError:
@@ -161,6 +201,24 @@ def cmd_devices(args):
         print(f"{name.ljust(width)}  {status:<12}  {src:<10}  {dev}")
 
 
+def verify_login(token: str, user_id: str) -> dict:
+    """Use the new token right away: the server must accept it."""
+    res = api("/api/v1/user/info", {}, method="GET", token=token, user_id=user_id)
+    data = res.get("data") or {}
+    if not data.get("user_id"):
+        raise ApiError(0, res.get("code"), f"token ditolak: {res.get('msg') or res}")
+    return data
+
+
+def cmd_check(args):
+    cfg = load_config()
+    if not cfg.get("token"):
+        die("belum login. Jalankan: uuyc login")
+    data = verify_login(str(cfg["token"]), str(cfg.get("user_id", "")))
+    name = data.get("nickname") or data.get("user_id")
+    print(f"Login ok: {name}")
+
+
 def cmd_send(args):
     api("/api/v1/security/mobile/code", {
         "country_code": args.country_code,
@@ -168,6 +226,23 @@ def cmd_send(args):
         "type": "login",
     })
     print(f"Kode OTP dikirim ke +{args.country_code} {args.mobile}.")
+
+
+def device_listed(device_id: str) -> list:
+    """Return the list groups that contain this device id."""
+    res = api("/api/v1/device/list", {}, method="GET")
+    data = res.get("data") or {}
+    found = []
+    groups = [("current_device", data.get("current_device")),
+              ("my_binded_devices", data.get("my_binded_devices") or []),
+              ("others_shared_devices", data.get("others_shared_devices") or [])]
+    for name, value in groups:
+        rows = value if isinstance(value, list) else [value]
+        for row in rows:
+            if isinstance(row, dict) and str(row.get("device_id", "")) == device_id:
+                found.append((name, str(row.get("alias") or "(tanpa nama)"),
+                              str(row.get("status") or "")))
+    return found
 
 
 def cmd_login(args):
@@ -181,8 +256,28 @@ def cmd_login(args):
     user_id = data.get("user_id")
     if not token or not user_id:
         die(f"login gagal: {res.get('msg') or res}")
+    debug_log("by_mobile http=200 code=0 token=yes")
+    # Do not save a token the server will reject: the host would stay offline
+    # and the device would never show in the UU client device list.
+    try:
+        verify_login(str(token), str(user_id))
+    except ApiError as exc:
+        die("login diterima, tetapi server menolak token untuk device ini: "
+            f"{exc}\nDevice tidak akan muncul di daftar klien. Coba login QR: uuyc login 1")
     save_login(str(token), str(user_id))
-    print("Login berhasil (akun tertaut ke device ini).")
+    print("Login berhasil dan token diterima server.")
+    device_id = str(load_config().get("device_id", ""))
+    try:
+        listed = device_listed(device_id)
+    except ApiError as exc:
+        print(f"Daftar device belum bisa dibaca: {exc}", file=sys.stderr)
+        return
+    if not listed:
+        print(f"Catatan: device {device_id} belum ada di daftar akun. "
+              "Jalankan host (uuyc restart), lalu cek lagi: uuyc devices", file=sys.stderr)
+        return
+    for group, name, status in listed:
+        print(f"Device ini terdaftar: {name} ({group}, status {status or '-'}).")
 
 
 def main():
@@ -200,20 +295,29 @@ def main():
     p_devices = sub.add_parser("devices", help="tampilkan daftar device akun ini")
     p_devices.set_defaults(func=cmd_devices)
 
+    p_check = sub.add_parser("check", help="periksa token login yang tersimpan")
+    p_check.set_defaults(func=cmd_check)
+
     p_login = sub.add_parser("login", help="tukar kode OTP jadi token login")
     add_common(p_login)
     p_login.add_argument("--code", required=True)
     p_login.set_defaults(func=cmd_login)
 
     args = parser.parse_args()
-    if args.cmd == "devices":
-        args.func(args)
+    if args.cmd in ("devices", "check"):
+        try:
+            args.func(args)
+        except ApiError as exc:
+            die(str(exc), 2)
         return
     args.country_code = args.country_code.lstrip("+")
     args.mobile = args.mobile.replace(" ", "").replace("-", "").lstrip("0")
     if not args.mobile.isdigit() or not args.country_code.isdigit():
         die("nomor atau kode negara tidak valid")
-    args.func(args)
+    try:
+        args.func(args)
+    except ApiError as exc:
+        die(str(exc), 2)
 
 
 if __name__ == "__main__":

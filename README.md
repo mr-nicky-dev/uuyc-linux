@@ -34,7 +34,8 @@ The menu entry and desktop icon **uuyc Linux** open one app (`uuyc app`):
 
 Commands: `uuyc app` (the app window), `uuyc login` (QR/phone from the
 terminal, then starts the host), `uuyc status` (service, display, account,
-packet loss), `uuyc show`, `uuyc restart`, `uuyc logout`, `uuyc devices`
+packet loss), `uuyc show`, `uuyc restart`, `uuyc logout`, `uuyc devices`,
+`uuyc check` (apakah server menerima token login)
 (device list from the server), `uuyc viewer` (open the viewer app).
 
 ## Quick install (one-shot)

@@ -227,6 +227,28 @@ sudo ./scripts/install-login-greeter.sh
 - UU host capture `:0`, jadi saat logout desktop, client tetap lihat layar login dan bisa masuk lagi.
 - `xrdp` (:10) adalah sesi terpisah; gunakan UU untuk login ke `:0`.
 
+## Device tidak muncul di daftar klien setelah login via CLI
+
+Gejala: login nomor HP di terminal selesai, tetapi device Linux tidak ada di
+daftar device klien UU (atau host log berisi `login token invalid or expired`).
+
+Penyebab: token dari `POST /api/v1/login/by_mobile` ditolak server untuk device
+ini (`code 1120`). Host tidak pernah online, jadi device tidak terdaftar.
+
+Versi sekarang tidak lagi menyimpan token yang ditolak:
+
+```bash
+uuyc login-phone        # login SMS + langsung diperiksa server
+uuyc check              # periksa token yang tersimpan
+uuyc devices            # daftar device dari server
+```
+
+Bila `uuyc check` menjawab `Token无效或已过期`, login ulang. Bila token terus
+ditolak, pakai login QR (`uuyc login 1`) — jalur QR memakai token yang sama
+dengan host, jadi device langsung muncul.
+
+Catatan diagnosa (kode/status saja, tanpa token): `~/.cache/uuyc/login.log`.
+
 ## Tidak bisa connect setelah logout sesi Kali
 
 Gejala: sesi Kali (xrdp `:10`) ditutup, lalu klien UU gagal menyambung;

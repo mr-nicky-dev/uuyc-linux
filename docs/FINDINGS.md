@@ -178,6 +178,24 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
 - Fix 2: `uu-display-guard.service` (root loop, 5 s) checks the socket named
   in `display.env`; if it is gone, it runs `uuyc display :0`, which restarts
   the host on the login screen.
+
+### Phone login token rejected by the server (June 2026 issue)
+
+- Symptom: `uuyc login-phone` printed success, but the host log said
+  `login token invalid or expired` and the device never appeared in the
+  client device list.
+- Cause: the token returned by `POST /api/v1/login/by_mobile` was rejected by
+  the authenticated endpoints (`code 1120`, `Token无效或已过期`) on this
+  device, so the host could not create a room and stayed offline.
+- The CLI used to save the token without checking it. It now calls
+  `/api/v1/user/info` with the new token before saving, and refuses a token
+  the server rejects. `uuyc check` repeats the check later.
+- Request headers now match the official client: `x-param-rel`, `x-param-opr`,
+  `x-param-system-id` and `x-param-user-id` are signed, the query string is
+  part of the signed path, and the `nrd_access_token` cookie is sent.
+- Diagnostics (status and API code only, no tokens): `~/.cache/uuyc/login.log`.
+- If a fresh token is still rejected, use QR login: it issues the token in the
+  same flow the host uses, so the device binds and appears right away.
 - The vendor package installs two launchers (host and viewer). Both are set
   to `NoDisplay=true`; only "uuyc Linux" stays in the menu.
 
