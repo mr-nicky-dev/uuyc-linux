@@ -52,6 +52,14 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
   "$HERE/scripts/uuremote-native-tune.conf" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/tune.conf"
+# Video quality: ffmpeg shim (bitrate cap up, CABAC/main profile).
+install -d -o root -g root /usr/local/lib/uuyc
+install -o root -g root -m 0755 "$HERE/scripts/uuyc-ffmpeg" /usr/local/lib/uuyc/ffmpeg
+install -o root -g root -m 0644 "$HERE/scripts/uuremote-native-quality.conf" \
+  /usr/local/lib/uuyc/uuremote-native-quality.conf
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+  "$HERE/scripts/uuremote-native-quality.conf" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/quality.conf"
 
 echo "[5/6] XFCE autostart (restart host at every login, compositing off)"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"

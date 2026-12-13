@@ -48,6 +48,16 @@ Then reconnect (takes effect on the next connection).
 - Disable xfwm4 compositing. The installer puts `uu-no-compositing.desktop`
   in autostart; apply now with `sudo /usr/local/bin/uu-no-compositing`.
 - Force H.264/CPU as above; drop client quality.
+- Check the encoder arguments the host really used:
+  `grep video: ~/.cache/uuyc/ffmpeg.log | tail -1`. Values around
+  `-b:v 600k -maxrate 800k -profile:v baseline` are the stock, soft result.
+  `sudo uuyc tune on` raises them (factor 2, cap 2.5 Mbps, `veryfast`,
+  profile `main`) and restarts the host. `sudo uuyc tune off` reverts.
+  Only the shim in `/usr/local/lib/uuyc` changes; the user's own `ffmpeg`
+  is untouched.
+- If the shim is on and the link is slow, lower the quality in the client or
+  edit `~/.config/systemd/user/uuremote-native.service.d/quality.conf`
+  (`UUYC_VIDEO_FACTOR`, `UUYC_VIDEO_MAX_KBPS`) and restart the user unit.
 - The packaged unit starts the host **without DISPLAY**, which can also cause
   slow/black video. Check `systemctl --user cat uuremote-native.service`
   contains `Environment=DISPLAY=:0`; re-run the installer if it does not.

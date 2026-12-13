@@ -1,0 +1,98 @@
+#!/bin/sh
+# uuyc-ffmpeg: ffmpeg shim for the UU host.
+#
+# Why: uuremote-server builds a fixed libx264 command from the viewer's
+# quality request. In practice it starts at -b:v 600k -maxrate 800k with
+# -preset superfast and -profile:v baseline. On a 1364x768 desktop that is
+# soft text and blocky motion. This shim keeps the same pipeline but raises
+# the bitrate cap and lets x264 use CABAC (main profile).
+#
+# Only the x11grab/video pipeline is changed. Audio (libopus) and probe
+# commands pass through untouched.
+#
+# Knobs (all optional):
+#   UUYC_VIDEO_FACTOR     multiply the requested kbps (default 2)
+#   UUYC_VIDEO_MAX_KBPS   hard cap in kbps (default 2500)
+#   UUYC_VIDEO_MIN_KBPS   floor in kbps (default 400)
+#   UUYC_VIDEO_PRESET     x264 preset (default veryfast)
+#   UUYC_VIDEO_PROFILE    h264 profile (default main; "baseline" disables CABAC)
+#   UUYC_FFMPEG_REAL      real ffmpeg binary (default /usr/bin/ffmpeg)
+
+REAL="${UUYC_FFMPEG_REAL:-/usr/bin/ffmpeg}"
+[ -x "$REAL" ] || REAL="$(command -v ffmpeg.real 2>/dev/null || true)"
+[ -x "$REAL" ] || REAL=/usr/bin/ffmpeg
+[ -x "$REAL" ] || REAL=/usr/local/bin/ffmpeg
+
+FACTOR="${UUYC_VIDEO_FACTOR:-2}"
+MAXK="${UUYC_VIDEO_MAX_KBPS:-2500}"
+MINK="${UUYC_VIDEO_MIN_KBPS:-400}"
+PRESET="${UUYC_VIDEO_PRESET:-veryfast}"
+PROFILE="${UUYC_VIDEO_PROFILE:-main}"
+
+log() {
+  d="${XDG_CACHE_HOME:-$HOME/.cache}/uuyc"
+  mkdir -p "$d" 2>/dev/null || return 0
+  printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$d/ffmpeg.log" 2>/dev/null || true
+}
+
+# Only the real desktop capture. Probes (lavfi color bars, hevc capability
+# checks) keep their own arguments.
+is_video() {
+  case " $* " in
+    *" x11grab "*) return 0 ;;
+  esac
+  return 1
+}
+
+# Multiply a "-b:v 600k" style value by FACTOR, clamped.
+bump() {
+  v="$1"
+  case "$v" in
+    *k|*K) n="${v%[kK]}" ;;
+    *m|*M) n=$(( ${v%[mM]} * 1000 )) ;;
+    *) n="$v" ;;
+  esac
+  case "$n" in
+    *[!0-9]*|'') echo "$v"; return 0 ;;
+  esac
+  n=$(awk -v n="$n" -v f="$FACTOR" 'BEGIN{printf "%d", n*f + 0.5}')
+  [ "$n" -gt "$MAXK" ] && n="$MAXK"
+  [ "$n" -lt "$MINK" ] && n="$MINK"
+  echo "${n}k"
+}
+
+if ! is_video "$@"; then
+  exec "$REAL" "$@"
+fi
+
+# Rebuild the argument list.
+set -- "$@"
+out=""
+enc_habit=""
+while [ $# -gt 0 ]; do
+  a="$1"; shift
+  case "$a" in
+    -preset)
+      [ $# -gt 0 ] && { shift; a="-preset"; out="$out $a $PRESET"; enc_habit=1; } ;;
+    -profile:v)
+      if [ $# -gt 0 ]; then
+        shift
+        out="$out -profile:v $PROFILE"
+        enc_habit=1
+      fi ;;
+    -b:v|-maxrate|-bufsize)
+      if [ $# -gt 0 ]; then
+        nv="$(bump "$1")"
+        shift
+        out="$out $a $nv"
+      fi ;;
+    *)
+      # Quote for the log only; args are passed as a list below.
+      out="$out $a" ;;
+  esac
+done
+
+# shellcheck disable=SC2086
+log "video:$(printf ' %s' $out)"
+# shellcheck disable=SC2086
+exec "$REAL" $out

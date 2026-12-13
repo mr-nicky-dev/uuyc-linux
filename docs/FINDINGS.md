@@ -224,3 +224,30 @@ If you want the client mic audible on the Linux side without echoing back:
    into that sink / the speakers as needed.
 
 Not enabled by default.
+
+## Video quality: why the default picture is soft
+
+- The host does not take bitrate from a config file. It reads the viewer's
+  quality request and starts one ffmpeg per connection. Stock arguments on
+  this machine: `-framerate 30 -c:v libx264 -preset superfast -tune
+  zerolatency -profile:v baseline -threads 4 -maxrate 800k -bufsize 800k
+  -b:v 600k -fps_mode vfr`.
+- 600 kbps at 1364x768 leaves too few bits for text, and `baseline` turns
+  off CABAC (roughly 10-15% worse compression at the same size).
+- `UU_VIDEO_GOP_SECONDS`, `UU_VIDEO_CODEC`, `UU_VIDEO_ENCODER`,
+  `UU_DISPLAY_FPS` and `UU_VIDEO_FPS_ADAPT` are the only video knobs the
+  binary reads from the environment. There is no bitrate/preset/profile
+  setting. `strings` shows the command is built from constants plus the
+  viewer request.
+- Fix without patching the binary: the host looks up `ffmpeg` in `PATH`. A
+  drop-in (`quality.conf`) puts `/usr/local/lib/uuyc` first, and
+  `/usr/local/lib/uuyc/ffmpeg` is a shim (`scripts/uuyc-ffmpeg`) that only
+  rewrites the desktop pipeline: `-preset veryfast`, `-profile:v main`,
+  bitrate x2 (cap 2500k). Audio (`libopus`) and capability probes pass
+  through unchanged.
+- Verified: the shim is used by the service (`~/.cache/uuyc/ffmpeg.log`),
+  and a manual run of the same pipeline produced a valid H.264 Main stream
+  (`ffprobe`: `codec_name=h264 profile=Main 1364x768`). Not verified: the
+  UU client's own playback with this stream.
+- Revert at any time: `sudo uuyc tune off` (removes the drop-in, restarts
+  the host).

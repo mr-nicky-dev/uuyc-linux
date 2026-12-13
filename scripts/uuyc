@@ -296,6 +296,56 @@ cmd_restart() {
   start_host
 }
 
+# Tuning video: bitrate lebih tinggi + CABAC (profil main) untuk teks tajam.
+tune_source() {
+  local p
+  for p in /usr/local/lib/uuyc/uuremote-native-quality.conf \
+           "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/uuremote-native-quality.conf"; do
+    [ -f "$p" ] && { echo "$p"; return 0; }
+  done
+  return 1
+}
+
+cmd_tune() {
+  local mode="${1:-status}"
+  local dir="$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
+  local conf="$dir/quality.conf"
+  local src
+  case "$mode" in
+    on|off|status) ;;
+    *) echo "error: pakai 'uuyc tune on|off|status'" >&2; return 1 ;;
+  esac
+
+  if [[ "$mode" == "on" ]]; then
+    src="$(tune_source)" || { echo "error: file quality.conf tidak ada (pasang: sudo ./install-all.sh)" >&2; return 1; }
+    mkdir -p "$dir"
+    install -m 0644 "$src" "$conf"
+    if [[ "$(id -un)" != "$TARGET_USER" ]]; then
+      chown -R "$TARGET_USER":"$TARGET_USER" "$dir" "$TARGET_HOME/.config/systemd" 2>/dev/null || true
+    fi
+    echo "Tuning video: ON (bitrate s.d. 2.5 Mbps, preset veryfast, profil main)"
+  elif [[ "$mode" == "off" ]]; then
+    rm -f "$conf"
+    echo "Tuning video: OFF (kembali ke setelan bawaan host)"
+  fi
+
+  if [[ "$mode" != "status" ]]; then
+    as_user systemctl --user daemon-reload >/dev/null 2>&1 || true
+    start_host >/dev/null || true
+  fi
+
+  if [[ -f "$conf" ]]; then
+    echo "status: ON  ($conf)"
+  else
+    echo "status: OFF"
+  fi
+  local logf="$TARGET_HOME/.cache/uuyc/ffmpeg.log"
+  if [[ -f "$logf" ]]; then
+    echo "perintah terakhir:"
+    grep 'video:' "$logf" | tail -1
+  fi
+}
+
 # Aplikasi uuyc Linux: login nomor HP / QR + daftar device, satu jendela.
 cmd_app() {
   local g
@@ -326,6 +376,7 @@ Commands:
   viewer    Buka aplikasi viewer (daftar device / remote PC lain)
   devices   Tampilkan daftar device akun ini dari server
   check     Periksa token login (server menerima atau tidak)
+  tune      Tuning video remote: on | off | status (kualitas vs lancar)
   display   Pindahkan host ke layar tertentu (contoh: uuyc display :0)
   start     Start host (butuh display :0)
   restart   Restart service host
@@ -347,6 +398,7 @@ case "${1:-}" in
   viewer) cmd_viewer ;;
   devices|device) cmd_devices ;;
   check|verify) cmd_check ;;
+  tune|quality) shift; cmd_tune "${1:-}" ;;
   display) shift; cmd_display "${1:-}" ;;
   start) start_host ;;
   restart) cmd_restart ;;

@@ -35,8 +35,8 @@ The menu entry and desktop icon **uuyc Linux** open one app (`uuyc app`):
 Commands: `uuyc app` (the app window), `uuyc login` (QR/phone from the
 terminal, then starts the host), `uuyc status` (service, display, account,
 packet loss), `uuyc show`, `uuyc restart`, `uuyc logout`, `uuyc devices`,
-`uuyc check` (apakah server menerima token login)
-(device list from the server), `uuyc viewer` (open the viewer app).
+`uuyc check` (apakah server menerima token login), `uuyc tune on|off|status`
+(bitrate + profil video), `uuyc viewer` (open the viewer app).
 
 ## Quick install (one-shot)
 
@@ -59,6 +59,25 @@ Then:
 4. On Linux, pick **`UU-Remote-Microphone`** as the microphone if an app needs it.
 5. Check health and lag: `uuyc status`.
 
+## Video quality and smooth playback
+
+The host builds a fixed ffmpeg command from the client's quality request.
+With no tuning that is about `-b:v 600k -maxrate 800k -preset superfast
+-profile:v baseline`: soft text and blocky motion on a 1364x768 screen.
+
+`uuyc tune on` installs a small `ffmpeg` shim for the host service only. It
+doubles the requested bitrate (cap 2.5 Mbps), uses `-preset veryfast` and
+H.264 **Main** profile (CABAC). Audio and probe commands pass through.
+
+```bash
+sudo uuyc tune on       # apply and restart the host
+sudo uuyc tune status   # show state + last video command
+sudo uuyc tune off      # back to the default pipeline
+```
+
+If the link is slow, the client still controls the target bitrate: pick a
+lower quality there, or run `uuyc tune off`.
+
 ## Repo layout
 
 ```
@@ -67,6 +86,8 @@ scripts/
   uuremote-native.service         # waits for :0, never gives up, h264/cpu
   uuremote-native-microphone.conf # systemd drop-in: UU_MICROPHONE=1 UU_AUDIO=1
   uuremote-native-tune.conf       # systemd drop-in: h264/cpu, 2 s GOP
+  uuremote-native-quality.conf    # drop-in: ffmpeg shim di PATH (video quality)
+  uuyc-ffmpeg                     # shim: bitrate cap naik, preset veryfast, profil main
   uuremote-native-autostart.desktop # restart host at every login
   uu-no-compositing.desktop       # autostart: compositing off at login
   xfce-no-compositing.sh          # disable xfwm4 compositing (helps latency)
