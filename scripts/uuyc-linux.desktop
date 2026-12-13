@@ -2,11 +2,11 @@
 Type=Application
 Name=uuyc Linux
 GenericName=Remote support
-Comment=Device list, remote assistance, and this device's ID/code
-Exec=uuyc viewer
+Comment=Masuk dengan nomor HP atau QR, lalu lihat daftar device
+Exec=uuyc app
 Icon=uuyc-linux
-StartupWMClass=uuremote-viewer
 Terminal=false
 Categories=Network;RemoteAccess;
-Keywords=uuyc;remote;assist;UU;
+Keywords=uuyc;remote;assist;UU;login;
 StartupNotify=false
+StartupWMClass=uuyc-linux

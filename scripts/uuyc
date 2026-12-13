@@ -285,14 +285,14 @@ cmd_restart() {
   start_host
 }
 
-# Jendela kecil: login nomor HP + OTP, tanpa terminal.
-cmd_login_gui() {
+# Aplikasi uuyc Linux: login nomor HP / QR + daftar device, satu jendela.
+cmd_app() {
   local g
-  g="$(command -v uuyc-login-gui 2>/dev/null || true)"
+  g="$(command -v uuyc-gui 2>/dev/null || true)"
   if [[ -z "$g" ]]; then
     local self_dir
     self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-    g="$self_dir/uuyc-login-gui.py"
+    g="$self_dir/uuyc-gui.py"
   fi
   if [[ ! -e "$g" ]]; then
     echo "error: '$g' tidak ada (pasang: sudo ./install-all.sh)" >&2
@@ -308,7 +308,7 @@ Usage: uuyc <command>
 Commands:
   login     Login UU (pilih QR / nomor HP + OTP), lalu start host
   login-phone [kode-negara] [nomor]   Login langsung pakai nomor HP + OTP SMS
-  login-gui Login nomor HP + OTP lewat jendela (menu: uuyc Linux - Login nomor HP)
+  app       Buka aplikasi uuyc Linux (login nomor HP / QR, daftar device)
   logout    Keluar akun UU (hapus token lokal)
   status    Cek service, display, akun, dan packet loss
   show      Buka window host (pindah ke layar Anda bila perlu)
@@ -328,7 +328,7 @@ EOF
 case "${1:-}" in
   login) shift; cmd_login "${1:-}" "${2:-}" "${3:-}" ;;
   login-phone|phone) shift; cmd_login_phone "${1:-}" "${2:-}" ;;
-  login-gui|gui) cmd_login_gui ;;
+  app|gui|login-gui) cmd_app ;;
   logout|signout|keluar) shift; cmd_logout "${1:-}" ;;
   status|doctor) cmd_status ;;
   show) cmd_show ;;

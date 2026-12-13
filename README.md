@@ -24,18 +24,18 @@ the installer downloads the third-party native host from its upstream release.
 The **official uuyc 4.50 client is abandoned here**: it hangs on its splash
 screen under XFCE/xrdp. A repack script is kept under `legacy/` for reference.
 
-The menu entry **uuyc Linux** opens the *viewer* (device list, "This device"
-card, remote assistance). `uuyc show` opens the host panel
-(device ID / verification code) instead.
+The menu entry and desktop icon **uuyc Linux** open one app (`uuyc app`):
+- Not signed in: two tabs, **Nomor HP** (country code, number, SMS code) and
+  **QR** (opens the QR window from the host).
+- Signed in: the device list from the server, plus buttons for the vendor
+  viewer, the host window, reload, and logout.
 
-The desktop icon **uuyc Linux - Login nomor HP** (also `uuyc login-gui`)
-opens a small window: country code, phone number, "Kirim kode SMS", then the
-SMS code and "Masuk". It saves the token and restarts the host for you.
+`uuyc show` opens the host panel (device ID / verification code).
 
-Commands: `uuyc login` (QR/phone, then starts the host), `uuyc login-gui`
-(phone login window), `uuyc status` (service, display, account, packet loss),
-`uuyc show`, `uuyc restart`, `uuyc logout`, `uuyc devices` (device list from
-the server), `uuyc viewer` (open the viewer app).
+Commands: `uuyc app` (the app window), `uuyc login` (QR/phone from the
+terminal, then starts the host), `uuyc status` (service, display, account,
+packet loss), `uuyc show`, `uuyc restart`, `uuyc logout`, `uuyc devices`
+(device list from the server), `uuyc viewer` (open the viewer app).
 
 ## Quick install (one-shot)
 
@@ -51,10 +51,8 @@ and disables screensaver/idle blank so the session stays alive.
 
 Then:
 
-1. Login: `uuyc login` (scan the QR; the host starts after login).
-   Or login with a phone number and SMS code: click the desktop icon
-   **uuyc Linux - Login nomor HP**, or run `uuyc login-gui`, or use the
-   terminal: `uuyc login 2`.
+1. Login: open **uuyc Linux** (desktop icon or menu) and pick **Nomor HP**
+   (SMS code) or **QR**. From the terminal: `uuyc login` or `uuyc login 2`.
 2. Or open the host window: `uuremote-server show`.
 3. In the client enable **speaker** and **microphone**.
 4. On Linux, pick **`UU-Remote-Microphone`** as the microphone if an app needs it.
@@ -112,10 +110,10 @@ sudo ./scripts/install-login-greeter.sh
 - Host mengikuti layar yang dipakai: `uuyc show` pindah ke `$DISPLAY`
   (mis. sesi xrdp `:10`) dan `uuyc display :0` mengembalikannya ke layar login.
   Aturan ini juga dipasang di autostart login dan hook logout LightDM.
-- Login nomor HP jalan dari terminal (`uuyc login 2`) dan dari jendela GTK
-  (`uuyc login-gui`, ikon desktop "uuyc Linux - Login nomor HP"): minta OTP
-  lewat SMS, tukar kode jadi token, lalu host di-restart. Butuh `python3`
-  dengan `python3-gi`/GTK 3 (sudah ada di Kali XFCE).
+- Login ada di satu aplikasi GTK (`uuyc app`, ikon "uuyc Linux"): tab
+  **Nomor HP** (OTP SMS) atau tab **QR**. Setelah masuk, halaman yang sama
+  menampilkan daftar device dari server. Butuh `python3` dengan
+  `python3-gi`/GTK 3 (sudah ada di Kali XFCE).
 - Jendela host UU (ID perangkat / QR) ikut tampil di `:0`. Tanpa window
   manager, jendela itu bisa menutupi layar login. Service `uu-greeter-on-top`
   menaikkan greeter kembali tiap 2 detik. Cek: `systemctl status uu-greeter-on-top`.

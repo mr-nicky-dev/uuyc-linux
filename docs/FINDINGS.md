@@ -122,12 +122,16 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
   The host reads the token only at start, so `uuyc` restarts the service.
 - Tested end to end against a local mock (wrong code retries, good code saves
   the token). Real SMS to a live number was not sent from here.
-- The viewer app cannot take a phone button (it is a closed vendor binary), so
-  phone login has its own window: `scripts/uuyc-login-gui.py` (GTK 3),
-  installed as `uuyc-login-gui` and as the menu/desktop entry
-  `uuyc Linux - Login nomor HP` (`scripts/uuyc-login.desktop`). It calls the
-  same helper in a worker thread, then runs `uuyc restart`. The SMS helper is
-  found as `uuyc-login-phone` or next to the script (`UU_PHONE_HELPER` wins).
+- The viewer app cannot take extra buttons (it is a closed vendor binary), so
+  the project has its own window: `scripts/uuyc-gui.py` (GTK 3), installed as
+  `uuyc-gui` and opened by the single entry **uuyc Linux** (`uuyc app`).
+  It shows two login tabs - **Nomor HP** (OTP SMS, worker thread) and **QR**
+  (runs `uuremote-server login`, then checks the config) - and, when a token
+  exists, a **Device** page with the server list plus buttons for the viewer,
+  the host window, reload, and logout. It runs `uuyc restart` after a login.
+  The SMS helper is found as `uuyc-login-phone` or next to the script
+  (`UU_PHONE_HELPER` wins). WM_CLASS is `uuyc-linux`, set with
+  `GLib.set_prgname`, and the desktop entry matches it with `StartupWMClass`.
 
 ### Branding: "uuyc Linux"
 

@@ -167,14 +167,11 @@ fi
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"
 install -o root -g root -m 0755 "$HERE/scripts/uuyc" /usr/local/bin/uuyc
-# Phone-number login (SMS OTP) needs the signed REST helper + GTK window.
+# uuyc Linux app (login nomor HP / QR + device list) needs the signed helper.
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-login-phone.py" /usr/local/bin/uuyc-login-phone
-install -o root -g root -m 0755 "$HERE/scripts/uuyc-login-gui.py" /usr/local/bin/uuyc-login-gui
-install -o root -g root -m 0644 "$HERE/scripts/uuyc-login.desktop" /usr/share/applications/uuyc-login.desktop
-if [[ -d "$TARGET_HOME/Desktop" ]]; then
-  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 "$HERE/scripts/uuyc-login.desktop" \
-    "$TARGET_HOME/Desktop/uuyc-login.desktop" || true
-fi
+install -o root -g root -m 0755 "$HERE/scripts/uuyc-gui.py" /usr/local/bin/uuyc-gui
+# Old separate login entry is gone; one app does both logins.
+rm -f /usr/share/applications/uuyc-login.desktop "$TARGET_HOME/Desktop/uuyc-login.desktop"
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 
 # Hostname: JN-SLJ-xxx (random) if still default
