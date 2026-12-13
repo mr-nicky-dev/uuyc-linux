@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=uuyc Linux - Login nomor HP
+GenericName=Phone login
+Comment=Masuk dengan nomor HP dan kode OTP dari SMS
+Exec=uuyc login-gui
+Icon=uuyc-linux
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=uuyc;login;otp;sms;nomor;
+StartupNotify=false

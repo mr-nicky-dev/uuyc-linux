@@ -167,8 +167,15 @@ fi
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"
 install -o root -g root -m 0755 "$HERE/scripts/uuyc" /usr/local/bin/uuyc
-# Phone-number login (SMS OTP) needs the signed REST helper.
+# Phone-number login (SMS OTP) needs the signed REST helper + GTK window.
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-login-phone.py" /usr/local/bin/uuyc-login-phone
+install -o root -g root -m 0755 "$HERE/scripts/uuyc-login-gui.py" /usr/local/bin/uuyc-login-gui
+install -o root -g root -m 0644 "$HERE/scripts/uuyc-login.desktop" /usr/share/applications/uuyc-login.desktop
+if [[ -d "$TARGET_HOME/Desktop" ]]; then
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 "$HERE/scripts/uuyc-login.desktop" \
+    "$TARGET_HOME/Desktop/uuyc-login.desktop" || true
+fi
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 
 # Hostname: JN-SLJ-xxx (random) if still default
 CUR_HOST=$(hostnamectl --static 2>/dev/null || hostname)

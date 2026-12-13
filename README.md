@@ -28,10 +28,14 @@ The menu entry **uuyc Linux** opens the *viewer* (device list, "This device"
 card, remote assistance). `uuyc show` opens the host panel
 (device ID / verification code) instead.
 
-Commands: `uuyc login` (QR/phone, then starts the host), `uuyc status`
-(service, display, account, packet loss), `uuyc show`, `uuyc restart`,
-`uuyc logout`, `uuyc devices` (device list from the server), `uuyc viewer`
-(open the viewer app).
+The desktop icon **uuyc Linux - Login nomor HP** (also `uuyc login-gui`)
+opens a small window: country code, phone number, "Kirim kode SMS", then the
+SMS code and "Masuk". It saves the token and restarts the host for you.
+
+Commands: `uuyc login` (QR/phone, then starts the host), `uuyc login-gui`
+(phone login window), `uuyc status` (service, display, account, packet loss),
+`uuyc show`, `uuyc restart`, `uuyc logout`, `uuyc devices` (device list from
+the server), `uuyc viewer` (open the viewer app).
 
 ## Quick install (one-shot)
 
@@ -48,7 +52,9 @@ and disables screensaver/idle blank so the session stays alive.
 Then:
 
 1. Login: `uuyc login` (scan the QR; the host starts after login).
-   Or login with a phone number and SMS code: `uuyc login 2`.
+   Or login with a phone number and SMS code: click the desktop icon
+   **uuyc Linux - Login nomor HP**, or run `uuyc login-gui`, or use the
+   terminal: `uuyc login 2`.
 2. Or open the host window: `uuremote-server show`.
 3. In the client enable **speaker** and **microphone**.
 4. On Linux, pick **`UU-Remote-Microphone`** as the microphone if an app needs it.
@@ -106,8 +112,10 @@ sudo ./scripts/install-login-greeter.sh
 - Host mengikuti layar yang dipakai: `uuyc show` pindah ke `$DISPLAY`
   (mis. sesi xrdp `:10`) dan `uuyc display :0` mengembalikannya ke layar login.
   Aturan ini juga dipasang di autostart login dan hook logout LightDM.
-- Login nomor HP sekarang jalan dari terminal: `uuyc login 2` minta OTP
-  lewat SMS, lalu tukar kode jadi token. Butuh `python3` (sudah ada di Kali).
+- Login nomor HP jalan dari terminal (`uuyc login 2`) dan dari jendela GTK
+  (`uuyc login-gui`, ikon desktop "uuyc Linux - Login nomor HP"): minta OTP
+  lewat SMS, tukar kode jadi token, lalu host di-restart. Butuh `python3`
+  dengan `python3-gi`/GTK 3 (sudah ada di Kali XFCE).
 - Jendela host UU (ID perangkat / QR) ikut tampil di `:0`. Tanpa window
   manager, jendela itu bisa menutupi layar login. Service `uu-greeter-on-top`
   menaikkan greeter kembali tiap 2 detik. Cek: `systemctl status uu-greeter-on-top`.
