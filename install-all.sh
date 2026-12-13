@@ -129,7 +129,7 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uu-no-composi
 install -o root -g root -m 0755 "$HERE/scripts/xfce-no-compositing.sh" /usr/local/bin/uu-no-compositing
 install -o root -g root -m 0755 "$HERE/scripts/uu-session-defaults" /usr/local/bin/uu-session-defaults
 for x in xfce4-screensaver.xml xfce4-power-manager.xml; do
-  install -o root -g root -m 0644 "$HERE/scripts/$x" "/usr/share/uuyc/xfconf/$x"
+  install -D -o root -g root -m 0644 "$HERE/scripts/$x" "/usr/share/uuyc/xfconf/$x"
 done
 install -o root -g root -m 0755 "$HERE/scripts/uu-follow-display" /usr/local/bin/uu-follow-display
 install -o root -g root -m 0755 "$HERE/scripts/uu-host-display-reset" /usr/local/bin/uu-host-display-reset
