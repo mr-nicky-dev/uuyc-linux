@@ -40,6 +40,12 @@ curl -fsSL -o "$TMP/$DEB.sha256" "$REL/$DEB.sha256"
 echo "[3/6] install package"
 apt-get install -y "$TMP/$DEB"
 
+if [[ ! -d "$HERE/scripts" ]]; then
+  # Installed from the uuyc-linux .deb: units and drop-ins are already in
+  # /etc/systemd/user, so only the host binary is left to fetch.
+  echo "[4/6] unit + drop-ins sudah dipasang paket uuyc-linux (dilewati)"
+  SKIP_UNITS=1
+else
 echo "[4/6] unit + drop-ins (audio, h264/cpu, 2s GOP)"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
@@ -71,6 +77,7 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
   "$TARGET_HOME/.config/autostart/uu-no-compositing.desktop"
 install -o root -g root -m 0755 \
   "$HERE/scripts/xfce-no-compositing.sh" /usr/local/bin/uu-no-compositing
+fi
 
 echo "[6/6] pin H.264 + CPU encoder"
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \

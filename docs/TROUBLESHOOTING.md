@@ -30,6 +30,18 @@ readlink /proc/*/exe 2>/dev/null | grep uuremote-server
 systemctl --user status uuremote-native.service
 ```
 
+## Installed from the .deb but the host never starts
+
+`uuyc-linux` does not download the upstream binary. Install it once:
+
+```bash
+sudo /usr/share/uuyc/install-uuremote-native.sh
+```
+
+Then check `systemctl --user is-active uuremote-native.service` and
+`uuyc status`. If the user unit is missing, the package is not installed:
+`dpkg -s uuyc-linux`.
+
 ## "codec is not supported by remote"
 
 Force H.264 + CPU:

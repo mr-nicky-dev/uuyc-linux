@@ -1,0 +1,24 @@
+#!/bin/sh
+# Session defaults for the UU remote host: no screen lock, no blanking, no
+# idle power saving. Runs from the XDG autostart entry, once per desktop login.
+#
+# The XFCE XML files are shipped under /usr/share/uuyc/xfconf and copied into
+# the user's profile here, because /etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+# already belongs to the xfce4-screensaver / xfce4-power-manager packages.
+set -u
+
+xset s off s noblank -dpms 2>/dev/null || true
+
+DEST="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
+for src in /usr/share/uuyc/xfconf/xfce4-screensaver.xml \
+           /usr/share/uuyc/xfconf/xfce4-power-manager.xml; do
+  [ -f "$src" ] || continue
+  mkdir -p "$DEST" 2>/dev/null || continue
+  cp -f "$src" "$DEST/" 2>/dev/null || true
+done
+
+# Stop a screensaver that is already running.
+pkill -u "$(id -u)" -f xfce4-screensaver >/dev/null 2>&1 || true
+pkill -u "$(id -u)" -f light-locker >/dev/null 2>&1 || true
+
+exit 0

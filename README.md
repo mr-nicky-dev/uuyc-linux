@@ -46,6 +46,25 @@ curl -fsSL https://raw.githubusercontent.com/mr-nicky-dev/uuyc-linux/main/instal
 
 Lokal (dari clone): `sudo ./install-all.sh`
 
+### Paket .deb
+
+```bash
+./packaging/build-deb.sh                 # hasil: dist/uuyc-linux_<versi>_all.deb
+sudo apt install ./dist/uuyc-linux_0.3.0_all.deb
+```
+
+Paket berisi semua file, unit systemd, ikon, dan aplikasi `uuyc Linux`.
+Unit user dipasang ke `/etc/systemd/user`, jadi berlaku untuk semua akun.
+Paket tidak mengunduh apa pun saat dipasang. Bila `uuremote-server` belum
+ada, pesan setelah pemasangan menyuruh jalankan sekali:
+
+```bash
+sudo /usr/share/uuyc/install-uuremote-native.sh
+```
+
+Cabut paket: `sudo apt remove uuyc-linux`. Berkas di `/etc` dan data akun
+(`~/.config/uuremote`) tidak dihapus.
+
 Installs everything in one go: native host (`uu-remote-linux`), **LightDM + Xvfb :0**
 login screen (user selection like Windows), two-way audio (mic+speaker), H.264/CPU,
 and disables screensaver/idle blank so the session stays alive.
@@ -87,6 +106,7 @@ scripts/
   uuremote-native-microphone.conf # systemd drop-in: UU_MICROPHONE=1 UU_AUDIO=1
   uuremote-native-tune.conf       # systemd drop-in: h264/cpu, 2 s GOP
   uuremote-native-quality.conf    # drop-in: ffmpeg shim di PATH (video quality)
+  uu-session-defaults             # autostart: matikan lock/blank/power saving
   uuyc-ffmpeg                     # shim: bitrate cap naik, preset veryfast, profil main
   uuremote-native-autostart.desktop # restart host at every login
   uu-no-compositing.desktop       # autostart: compositing off at login
@@ -107,6 +127,8 @@ legacy/
 docs/
   FINDINGS.md                     # what was tested and why
   TROUBLESHOOTING.md              # common failures + fixes
+packaging/
+  build-deb.sh                    # bangun paket .deb (tanpa internet)
 ```
 
 ## Notes
