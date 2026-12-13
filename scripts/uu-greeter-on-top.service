@@ -1,0 +1,15 @@
+[Unit]
+Description=Keep LightDM greeter above the UU Remote host window on :0
+After=lightdm.service
+Wants=lightdm.service
+StartLimitIntervalSec=0
+StartLimitBurst=0
+
+[Service]
+Environment=DISPLAY=:0
+ExecStart=/usr/local/bin/uu-greeter-on-top
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

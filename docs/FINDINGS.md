@@ -72,6 +72,31 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
 - Logging out of the *UU client* is harmless; only losing the *desktop* X
   session removes the shareable display.
 
+### Service startup pitfalls (found in practice)
+
+- The `.deb` user unit has **no `Environment=DISPLAY=:0`** and
+  `WantedBy=graphical-session.target`. XFCE does not always reach that target,
+  and without DISPLAY the host starts headless. The repo unit
+  (`/home/<user>/.config/systemd/user/uuremote-native.service`) overrides it.
+- `Restart=always` plus a failing `ExecStartPre` hits systemd's start limit
+  (`start-limit-hit`), after which the service never starts again. Fixed with
+  `StartLimitIntervalSec=0` and a 180 s X wait.
+- Headless mode is sticky: "Desktop connection ignored: headless mode". The
+  host does not re-init X by itself, so the login autostart must use
+  `systemctl --user restart`, not `start`.
+- A `/run/user` directory owned by the wrong UID makes every user manager fail
+  (`/run/user/1000/bus` missing), LightDM greeter sessions fail with
+  `pam_systemd ... UnitAllocationFailed`, and the host cannot start.
+
+### Video tuning
+
+- `UU_VIDEO_GOP_SECONDS` sets the FFmpeg `keyint`. 2 s reduces the stall after
+  idle or loss (a long GOP waits for the next keyframe).
+- `UU_VIDEO_CODEC` / `UU_VIDEO_ENCODER` are read at start, so they belong in
+  the unit/drop-in as well as `host_settings.json`.
+- Compositing off is now installed as an XFCE autostart entry
+  (`uu-no-compositing.desktop`); the old script was never wired in.
+
 ### Network
 
 - Media relay behind double NAT (libvirt + cloud) showed high loss
@@ -79,6 +104,21 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
   relay, not the VM CPU. H.264/CPU + compositor off made it usable.
 - A WireGuard/Tailscale overlay to the client did not produce a direct path
   (relayed via DERP), so it was not a fix here.
+
+### Greeter vs host window (same display)
+
+- The host process (`uuremote-server`, user service) opens its own window
+  (device ID, verification code, QR) on `DISPLAY=:0`. That is the same display
+  used by the LightDM greeter.
+- `:0` has no window manager, so whichever window is mapped last is on top.
+  After logout the host window can cover the greeter, so the user list looks
+  gone (the remote client sees the host panel instead of the login box).
+- Tested and rejected: `UU_SHOW_WINDOW=0` / `=false` (window still mapped),
+  and `"start_hidden": true` in `~/.config/uuremote/host_settings.json`
+  (no effect). The binary has no CLI flag to run the host without a window.
+- Fixed with `uu-greeter-on-top.service`: a root loop that raises the
+  viewable `lightdm-gtk-greeter` window every 2 s (`xdotool windowraise`).
+  Capture keeps working: the greeter is simply the top window.
 
 ## Echo-free local monitoring (optional)
 

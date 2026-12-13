@@ -21,6 +21,10 @@ the installer downloads the third-party native host from its upstream release.
 The **official uuyc 4.50 client is abandoned here**: it hangs on its splash
 screen under XFCE/xrdp. A repack script is kept under `legacy/` for reference.
 
+Commands: `uuyc login` (QR/phone, then starts the host), `uuyc status`
+(service, display, account, packet loss), `uuyc show`, `uuyc restart`,
+`uuyc logout`.
+
 ## Quick install (one-shot)
 
 ```bash
@@ -35,19 +39,25 @@ and disables screensaver/idle blank so the session stays alive.
 
 Then:
 
-1. Open the host window: `uuremote-server show`
-2. Scan the QR with the UU client (or enter the device ID).
+1. Login: `uuyc login` (scan the QR; the host starts after login).
+2. Or open the host window: `uuremote-server show`.
 3. In the client enable **speaker** and **microphone**.
 4. On Linux, pick **`UU-Remote-Microphone`** as the microphone if an app needs it.
+5. Check health and lag: `uuyc status`.
 
 ## Repo layout
 
 ```
 install-uuremote-native.sh        # native host installer
 scripts/
+  uuremote-native.service         # waits for :0, never gives up, h264/cpu
   uuremote-native-microphone.conf # systemd drop-in: UU_MICROPHONE=1 UU_AUDIO=1
-  uuremote-native-autostart.desktop
+  uuremote-native-tune.conf       # systemd drop-in: h264/cpu, 2 s GOP
+  uuremote-native-autostart.desktop # restart host at every login
+  uu-no-compositing.desktop       # autostart: compositing off at login
   xfce-no-compositing.sh          # disable xfwm4 compositing (helps latency)
+  uu-greeter-on-top.sh            # keep the login screen above the host window
+  uu-greeter-on-top.service       # systemd unit for the script above
 legacy/
   repack-uuyc-official.sh         # repack NetEase uuyc deb (libjpeg fix)
   uuyc-launch                     # launcher for the official client
@@ -79,4 +89,7 @@ sudo ./scripts/install-login-greeter.sh
 - Menjalankan **LightDM** di **Xvfb `:0`** (greeter dengan daftar user / *Other...*).
 - Host UU capture `:0` → setelah logout, client tetap melihat layar login dan bisa masuk lagi.
 - **xrdp `:10`** tetap terpisah (sesi cadangan). Gunakan UU untuk desktop `:0`.
+- Jendela host UU (ID perangkat / QR) ikut tampil di `:0`. Tanpa window
+  manager, jendela itu bisa menutupi layar login. Service `uu-greeter-on-top`
+  menaikkan greeter kembali tiap 2 detik. Cek: `systemctl status uu-greeter-on-top`.
 - Catatan: audio/mic/terminal milik akun yang menjalankan host (`kali`). Xvfb memakai `-ac` (akses X lokal; OK untuk VM single-tenant).

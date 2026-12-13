@@ -37,10 +37,20 @@ echo "[3/8] install package"
 apt-get install -y "$TMP/$DEB" >/dev/null
 
 echo "[4/8] LightDM + Xvfb :0 (login/user-select screen)"
+# Kali's packaged greeter AppArmor profile blocks bwrap/glycin and xkb reads;
+# the greeter then exits and lightdm fails with "failed to start a greeter".
+if [[ -f /etc/apparmor.d/lightdm-gtk-greeter ]]; then
+  command -v aa-complain >/dev/null 2>&1 || apt-get install -y apparmor-utils >/dev/null 2>&1 || true
+  aa-complain /usr/sbin/lightdm-gtk-greeter >/dev/null 2>&1 || true
+fi
 install -d /etc/lightdm/lightdm.conf.d
 install -o root -g root -m 0755 "$HERE/scripts/lightdm-xvfb" /usr/local/sbin/lightdm-xvfb
 install -o root -g root -m 0644 "$HERE/scripts/50-uu-headless.conf" /etc/lightdm/lightdm.conf.d/50-uu-headless.conf
 install -o root -g root -m 0755 "$HERE/scripts/uu-wait-x11" /usr/local/bin/uu-wait-x11
+# The host window (device ID/QR) also maps on :0 and covers the login screen
+# after logout (no window manager there). Keep the greeter on top.
+install -o root -g root -m 0755 "$HERE/scripts/uu-greeter-on-top.sh" /usr/local/bin/uu-greeter-on-top
+install -o root -g root -m 0644 "$HERE/scripts/uu-greeter-on-top.service" /etc/systemd/system/uu-greeter-on-top.service
 
 echo "[5/8] UU host service (user=$TARGET_USER, capture :0, mic+audio on)"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
@@ -48,6 +58,8 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-nati
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-microphone.conf" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/microphone.conf"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-tune.conf" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/tune.conf"
 
 echo "[6/8] disable screensaver/idle blanking + keep sessions alive"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
@@ -57,6 +69,9 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-screens
   "$TARGET_HOME/.config/autostart/xfce4-screensaver.desktop"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uu-no-screensaver.desktop" \
   "$TARGET_HOME/.config/autostart/uu-no-screensaver.desktop"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uu-no-compositing.desktop" \
+  "$TARGET_HOME/.config/autostart/uu-no-compositing.desktop"
+install -o root -g root -m 0755 "$HERE/scripts/xfce-no-compositing.sh" /usr/local/bin/uu-no-compositing
 install -o root -g root -m 0644 "$HERE/scripts/uu-no-screensaver.sh" /etc/profile.d/uu-no-screensaver.sh
 
 install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
@@ -79,16 +94,23 @@ fi
 
 echo "[7/8] enable services"
 systemctl daemon-reload
+systemctl reset-failed lightdm >/dev/null 2>&1 || true
 systemctl enable --now lightdm >/dev/null 2>&1 || systemctl restart lightdm
+systemctl enable --now uu-greeter-on-top.service >/dev/null 2>&1 || systemctl restart uu-greeter-on-top.service
 loginctl enable-linger "$TARGET_USER" >/dev/null 2>&1 || true
 systemctl start "user@${TARGET_UID}.service" >/dev/null 2>&1 || true
+if [[ ! -S "/run/user/$TARGET_UID/bus" ]]; then
+  echo "warning: user systemd untuk '$TARGET_USER' tidak aktif." >&2
+  echo "         Perbaiki: chown root:root /run/user && chmod 0755 /run/user" >&2
+  echo "         lalu: systemctl start user-runtime-dir@$TARGET_UID.service" >&2
+fi
 if systemctl --user -M "${TARGET_USER}@" status >/dev/null 2>&1; then
   systemctl --user -M "${TARGET_USER}@" daemon-reload >/dev/null 2>&1 || true
   systemctl --user -M "${TARGET_USER}@" enable uuremote-native.service >/dev/null 2>&1 || true
-  systemctl --user -M "${TARGET_USER}@" restart uuremote-native.service >/dev/null 2>&1 || true
+  systemctl --user -M "${TARGET_USER}@" restart --no-block uuremote-native.service >/dev/null 2>&1 || true
 else
   runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
-    sh -c 'systemctl --user daemon-reload; systemctl --user enable uuremote-native.service; systemctl --user restart uuremote-native.service' || true
+    sh -c 'systemctl --user daemon-reload; systemctl --user enable uuremote-native.service; systemctl --user restart --no-block uuremote-native.service' || true
 fi
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"

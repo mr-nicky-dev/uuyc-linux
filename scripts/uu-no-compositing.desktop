@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Disable XFCE compositing (UU remote latency)
+Comment=Turn off xfwm4 compositing so software H.264 keeps up
+Exec=sh -c 'sleep 2; /usr/local/bin/uu-no-compositing'
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

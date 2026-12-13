@@ -40,18 +40,29 @@ curl -fsSL -o "$TMP/$DEB.sha256" "$REL/$DEB.sha256"
 echo "[3/6] install package"
 apt-get install -y "$TMP/$DEB"
 
-echo "[4/6] audio drop-in (UU_MICROPHONE=1, UU_AUDIO=1)"
+echo "[4/6] unit + drop-ins (audio, h264/cpu, 2s GOP)"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+  "$HERE/scripts/uuremote-native.service" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
   "$HERE/scripts/uuremote-native-microphone.conf" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/microphone.conf"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+  "$HERE/scripts/uuremote-native-tune.conf" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/tune.conf"
 
-echo "[5/6] XFCE autostart (restart host at every login)"
+echo "[5/6] XFCE autostart (restart host at every login, compositing off)"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
   "$HERE/scripts/uuremote-native-autostart.desktop" \
   "$TARGET_HOME/.config/autostart/uuremote-native.desktop"
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+  "$HERE/scripts/uu-no-compositing.desktop" \
+  "$TARGET_HOME/.config/autostart/uu-no-compositing.desktop"
+install -o root -g root -m 0755 \
+  "$HERE/scripts/xfce-no-compositing.sh" /usr/local/bin/uu-no-compositing
 
 echo "[6/6] pin H.264 + CPU encoder"
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
@@ -59,12 +70,17 @@ runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
   uuremote-server set-encoder cpu >/dev/null 2>&1 || true
 
-# Start now if a DISPLAY :10 session already exists.
-if [[ -S /tmp/.X11-unix/X10 ]]; then
+# Start now if a DISPLAY already exists (:0 LightDM/Xvfb, else :10 xrdp).
+if [[ -S /tmp/.X11-unix/X0 ]]; then
+  DISP=:0
+elif [[ -S /tmp/.X11-unix/X10 ]]; then
+  DISP=:10.0
+fi
+if [[ -n "${DISP:-}" ]]; then
   runuser -u "$TARGET_USER" -- env \
     XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
-    DISPLAY=:10.0 XAUTHORITY="$TARGET_HOME/.Xauthority" \
-    sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY; systemctl --user restart uuremote-native.service' || true
+    DISPLAY="$DISP" XAUTHORITY="$TARGET_HOME/.Xauthority" \
+    sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY; systemctl --user restart --no-block uuremote-native.service' || true
 fi
 
 cat <<EOF

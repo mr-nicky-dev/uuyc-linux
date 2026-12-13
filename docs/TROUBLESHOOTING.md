@@ -14,8 +14,10 @@ journalctl --user -u uuremote-native.service -n 50 --no-pager \
   ```bash
   systemctl --user restart uuremote-native.service
   ```
-- The XFCE autostart already restarts the host on each login. Make sure
-  `~/.config/autostart/uuremote-native.desktop` exists.
+- The XFCE autostart restarts the host on each login (`restart`, not
+  `start`). Make sure `~/.config/autostart/uuremote-native.desktop` exists.
+- *Headless mode is sticky*: the host does not retry X on its own. Restart the
+  service once `:0` exists. See the section below.
 
 ## Host seems dead to `ps` / `pgrep`
 
@@ -39,10 +41,30 @@ Then reconnect (takes effect on the next connection).
 
 ## Video laggy / low FPS
 
-- Disable xfwm4 compositing: `scripts/xfce-no-compositing.sh`.
+- `uuyc status` shows the last `fraction_lost` / RTT. High loss means the
+  network path, not the VM.
+- Disable xfwm4 compositing. The installer puts `uu-no-compositing.desktop`
+  in autostart; apply now with `sudo /usr/local/bin/uu-no-compositing`.
 - Force H.264/CPU as above; drop client quality.
-- Expect high loss on double-NAT UDP relay; check host logs for
-  `fraction_lost` / RTT.
+- The packaged unit starts the host **without DISPLAY**, which can also cause
+  slow/black video. Check `systemctl --user cat uuremote-native.service`
+  contains `Environment=DISPLAY=:0`; re-run the installer if it does not.
+
+### Few-second stall after the screen was idle
+
+A long keyframe interval makes the client wait for the next keyframe. The
+installed drop-in sets 2 s:
+
+```ini
+# ~/.config/systemd/user/uuremote-native.service.d/tune.conf
+[Service]
+Environment=UU_VIDEO_CODEC=h264
+Environment=UU_VIDEO_ENCODER=cpu
+Environment=UU_VIDEO_GOP_SECONDS=2
+```
+
+Then `systemctl --user restart uuremote-native.service`. Lower values (1) cost
+more CPU and bandwidth.
 
 ## No system audio on the client
 
@@ -58,20 +80,74 @@ Then reconnect (takes effect on the next connection).
   (`pactl list short sources` should list it).
 - Enable the microphone toggle on the client side.
 
-## Service fails to start at boot
+## Service fails to start at boot / "host device tidak mau start"
 
-The host needs the graphical session environment. Autostart (per login) is the
-supported path; a system-level/early start has no DISPLAY. If using the user
-unit manually, import the env first:
+The host needs a live X display. Common causes:
+
+1. **`start-limit-hit`** — X was late, the unit failed 5 times and systemd
+   stopped trying. The repo unit now sets `StartLimitIntervalSec=0` and waits
+   for `:0`. Re-install the unit, then:
+   ```bash
+   systemctl --user daemon-reload
+   systemctl --user reset-failed uuremote-native.service
+   systemctl --user restart uuremote-native.service
+   ```
+2. **Packaged unit without `DISPLAY`** — `/home/<user>/.config/systemd/user/`
+   must contain the repo unit (`Environment=DISPLAY=:0`), not the .deb one.
+   Check: `systemctl --user cat uuremote-native.service`.
+3. **Broken `/run/user`** — all `systemctl --user` calls fail, so the host
+   cannot start and LightDM fails with `UnitAllocationFailed`:
+   ```bash
+   ls -ld /run/user            # must be root:root, mode 0755
+   sudo chown root:root /run/user && sudo chmod 0755 /run/user
+   sudo systemctl start user-runtime-dir@$(id -u).service
+   sudo systemctl start user@$(id -u).service
+   ```
+   Then `systemctl --user status uuremote-native.service`.
+4. **Headless mode is sticky** — if the host started with no X display, it
+   stays terminal-only. Restart it after X exists:
+   ```bash
+   systemctl --user restart uuremote-native.service
+   ```
+   The autostart entry now uses `restart` (not `start`) so a new login replaces
+   the old process.
+
+If using the unit manually, import the env first:
 
 ```bash
 systemctl --user import-environment DISPLAY XAUTHORITY
 systemctl --user restart uuremote-native.service
 ```
 
+## `uuyc login` selesai tetapi host tidak jalan
+
+The token is only read when the host starts. `uuyc login` now restarts the
+service after a successful QR scan. If it still fails, run `uuyc status`; a
+`user systemd: OFFLINE` line points to the `/run/user` problem above.
+
+`read` prompts used to abort the script on EOF (piped/non-interactive shell).
+Prompts are now safe, and `uuyc login 1` skips the menu.
+
 ## Official uuyc hangs on splash
 
 Known. Use the native host. The repack script exists only for reference.
+
+## LightDM fails: "Seat seat0: Stopping; failed to start a greeter"
+
+On Kali the packaged AppArmor profile for `/usr/sbin/lightdm-gtk-greeter` is
+stricter than the greeter needs: it blocks `bwrap` (`profile transition not
+found`, target `:glycin:bwrap`), GTK settings and xkb files, so the greeter
+exits and LightDM gives `start-limit-hit`.
+
+```bash
+sudo apt-get install -y apparmor-utils
+sudo aa-complain /usr/sbin/lightdm-gtk-greeter
+sudo systemctl reset-failed lightdm
+sudo systemctl start lightdm
+```
+
+Both installers do this automatically. Check: `systemctl is-active lightdm`
+and `ls /tmp/.X11-unix/X0`.
 
 ## "Pilih user" / login screen (seperti Windows)
 
@@ -82,3 +158,23 @@ sudo ./scripts/install-login-greeter.sh
 - Menjalankan LightDM + Xvfb `:0` dengan greeter (daftar user / Other).
 - UU host capture `:0`, jadi saat logout desktop, client tetap lihat layar login dan bisa masuk lagi.
 - `xrdp` (:10) adalah sesi terpisah; gunakan UU untuk login ke `:0`.
+
+## Setelah logout, jendela UU menutupi layar pilih user
+
+Jendela host (`UU Remote Linux host (unofficial)` / tombol **Hide**) ada di
+`:0`, sama dengan display greeter. `:0` tidak punya window manager, jadi
+jendela yang di-map belakangan tampil di atas greeter. Env `UU_SHOW_WINDOW`
+dan kunci `start_hidden` di `host_settings.json` tidak mematikan jendela itu.
+
+Perbaikannya: service yang menaikkan greeter kembali tiap 2 detik.
+
+```bash
+sudo install -m 0755 scripts/uu-greeter-on-top.sh /usr/local/bin/uu-greeter-on-top
+sudo install -m 0644 scripts/uu-greeter-on-top.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now uu-greeter-on-top
+```
+
+Cek: `systemctl is-active uu-greeter-on-top`, lalu screenshot `:0`.
+Logika: `xdotool search --class lightdm-gtk-greeter` → `windowraise`.
+Remote tetap melihat greeter karena greeter ada di tumpukan paling atas.

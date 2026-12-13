@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# UU Remote helper: login / logout / status / show / start / restart.
 set -euo pipefail
 
 TARGET_USER="${UU_TARGET_USER:-kali}"
@@ -7,8 +8,9 @@ if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != "root" ]]; then
 elif [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   TARGET_USER="$(id -un)"
 fi
-TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6 2>/dev/null || echo /home/$TARGET_USER)"
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6 2>/dev/null || echo "/home/$TARGET_USER")"
 TARGET_UID="$(id -u "$TARGET_USER" 2>/dev/null || echo 1000)"
+UNIT="uuremote-native.service"
 
 as_user() {
   if [[ "$(id -un)" == "$TARGET_USER" ]]; then
@@ -16,6 +18,43 @@ as_user() {
   else
     runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" HOME="$TARGET_HOME" "$@"
   fi
+}
+
+# Does the target user have a working systemd user manager?
+user_bus_ok() {
+  [[ -S "/run/user/$TARGET_UID/bus" ]]
+}
+
+signed_in() {
+  as_user uuremote-server doctor 2>/dev/null | grep -qE '^signed in +true'
+}
+
+warn_user_bus() {
+  cat >&2 <<EOF
+error: user systemd manager untuk '$TARGET_USER' tidak aktif (/run/user/$TARGET_UID/bus tidak ada).
+Coba:
+  sudo chown root:root /run/user && sudo chmod 0755 /run/user
+  sudo systemctl start user-runtime-dir@$TARGET_UID.service
+  sudo loginctl enable-linger $TARGET_USER
+EOF
+}
+
+start_host() {
+  if ! user_bus_ok; then
+    warn_user_bus
+    return 1
+  fi
+  as_user systemctl --user restart --no-block "$UNIT" >/dev/null 2>&1 || true
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    if [[ "$(as_user systemctl --user is-active "$UNIT" 2>/dev/null || true)" == "active" ]]; then
+      echo "Host UU aktif ($UNIT)."
+      return 0
+    fi
+    sleep 1
+  done
+  echo "Host UU belum aktif. Cek: uuyc status" >&2
+  return 1
 }
 
 cmd_login() {
@@ -28,16 +67,21 @@ cmd_login() {
   if [[ -n "$mode" ]]; then
     choice="$mode"
   else
-    read -r -p "Pilih [1/2]: " choice
+    read -r -p "Pilih [1/2]: " choice || true
+    choice="${choice:-1}"
   fi
 
   case "$choice" in
     2|phone|nomor|hp|number)
       local cc="" num=""
-      read -r -p "Kode negara (contoh 62): +" cc
+      read -r -p "Kode negara (contoh 62): +" cc || true
       cc="${cc#+}"; cc="${cc//[[:space:]]/}"; cc="${cc:-62}"
-      read -r -p "Nomor HP (tanpa 0 depan, contoh 81234567890): " num
+      read -r -p "Nomor HP (tanpa 0 depan, contoh 81234567890): " num || true
       num="${num//[[:space:]-]/}"; num="${num#0}"
+      if [[ -z "$num" ]]; then
+        echo "Nomor kosong, batal." >&2
+        return 1
+      fi
       echo ""
       echo "Nomor: +${cc} ${num}"
       echo "Langkah (OTP dikirim/diisi di app UU, BUKAN di terminal ini):"
@@ -55,50 +99,96 @@ cmd_login() {
   esac
 
   echo ""
-  as_user uuremote-server login
+  if ! as_user uuremote-server login; then
+    echo "Login gagal/dibatalkan." >&2
+    return 1
+  fi
+
+  if signed_in; then
+    echo ""
+    echo "Login berhasil."
+    # Token baru hanya dibaca host saat start; restart supaya device langsung jalan.
+    start_host || true
+  else
+    echo ""
+    echo "QR belum discan / login belum selesai. Ulangi: uuyc login" >&2
+    return 1
+  fi
 }
 
 cmd_logout() {
   local force="${1:-}"
   if [[ "$force" != "-y" && "$force" != "--force" ]]; then
-    read -r -p "Keluar akun UU di device ini? [y/N]: " ans
+    local ans=""
+    read -r -p "Keluar akun UU di device ini? [y/N]: " ans || true
     case "${ans:-}" in y|Y|yes|YES) ;; *) echo "Batal."; return 1 ;; esac
   fi
   as_user python3 - <<'PY'
 import json, os
-p=os.path.expanduser('~/.config/uuremote/config.json')
+p = os.path.expanduser('~/.config/uuremote/config.json')
 if not os.path.exists(p):
     print('config tidak ada'); raise SystemExit(0)
-d=json.load(open(p))
-removed=[]
-for k in ['token','csrf','user_id','account_name']:
+d = json.load(open(p))
+removed = []
+for k in ['token', 'csrf', 'user_id', 'account_name']:
     if k in d:
-        d.pop(k,None); removed.append(k)
-open(p,'w').write(json.dumps(d,ensure_ascii=False,indent=2)+'\n')
-os.chmod(p,0o600)
+        d.pop(k, None); removed.append(k)
+with open(p, 'w') as f:
+    f.write(json.dumps(d, ensure_ascii=False, indent=2) + '\n')
+os.chmod(p, 0o600)
 print('removed: ' + (','.join(removed) if removed else '(none)'))
 PY
-  as_user systemctl --user restart uuremote-native.service >/dev/null 2>&1 || true
+  if user_bus_ok; then
+    as_user systemctl --user restart --no-block "$UNIT" >/dev/null 2>&1 || true
+  fi
   echo "Akun UU keluar. Login lagi: uuyc login"
 }
 
-cmd_status() { as_user uuremote-server doctor; }
+cmd_status() {
+  echo "user        : $TARGET_USER (uid $TARGET_UID)"
+  if user_bus_ok; then
+    echo "user systemd: ok"
+    echo "service     : $(as_user systemctl --user is-active "$UNIT" 2>/dev/null || echo unknown)"
+  else
+    echo "user systemd: OFFLINE (/run/user/$TARGET_UID/bus tidak ada)"
+    warn_user_bus
+  fi
+  if [[ -S /tmp/.X11-unix/X0 ]]; then
+    echo "display :0  : ok"
+  else
+    echo "display :0  : tidak ada (host akan headless)"
+  fi
+  echo ""
+  as_user uuremote-server doctor 2>&1 | sed -n '/-- account and service/,$p' || true
+  if user_bus_ok; then
+    echo ""
+    echo "network (10 log terakhir):"
+    as_user journalctl --user -u "$UNIT" -n 60 --no-pager 2>/dev/null \
+      | grep -E 'fraction_lost|rtcp_rtt' | tail -5 || echo "  (belum ada data)"
+  fi
+}
+
 cmd_show() { as_user uuremote-server show; }
-cmd_restart() { as_user systemctl --user restart uuremote-native.service && echo "uuremote-native restarted"; }
+
+cmd_restart() {
+  start_host
+}
 
 usage() {
   cat <<EOF
 Usage: uuyc <command>
 
 Commands:
-  login     Login UU (pilih QR / nomor HP)
+  login     Login UU (pilih QR / nomor HP), lalu start host
   logout    Keluar akun UU (hapus token lokal)
-  status    Cek status host
+  status    Cek service, display, akun, dan packet loss
   show      Buka window host (QR/device ID)
+  start     Start host (butuh display :0)
   restart   Restart service host
 
 Contoh:
   uuyc login
+  uuyc status
   uuyc logout
 EOF
 }
@@ -108,6 +198,7 @@ case "${1:-}" in
   logout|signout|keluar) shift; cmd_logout "${1:-}" ;;
   status|doctor) cmd_status ;;
   show) cmd_show ;;
+  start) start_host ;;
   restart) cmd_restart ;;
   ""|-h|--help|help) usage ;;
   *) echo "unknown command: $1" >&2; usage; exit 2 ;;

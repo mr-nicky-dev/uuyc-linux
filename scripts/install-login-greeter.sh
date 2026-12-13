@@ -9,6 +9,13 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 apt-get install -y lightdm lightdm-gtk-greeter xvfb x11-utils accountsservice >/dev/null
 
+# Kali's packaged greeter AppArmor profile blocks bwrap/glycin and xkb reads;
+# the greeter then exits and lightdm fails with "failed to start a greeter".
+if [[ -f /etc/apparmor.d/lightdm-gtk-greeter ]]; then
+  command -v aa-complain >/dev/null 2>&1 || apt-get install -y apparmor-utils >/dev/null 2>&1 || true
+  aa-complain /usr/sbin/lightdm-gtk-greeter >/dev/null 2>&1 || true
+fi
+
 install -o root -g root -m 0755 "$HERE/lightdm-xvfb" /usr/local/sbin/lightdm-xvfb
 install -o root -g root -m 0644 "$HERE/50-uu-headless.conf" /etc/lightdm/lightdm.conf.d/50-uu-headless.conf
 install -o root -g root -m 0755 "$HERE/uu-wait-x11" /usr/local/bin/uu-wait-x11
@@ -25,10 +32,11 @@ install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/uuremote-native-autostart.desktop" "$TARGET_HOME/.config/autostart/uuremote-native.desktop"
 
 systemctl daemon-reload
+systemctl reset-failed lightdm >/dev/null 2>&1 || true
 systemctl enable --now lightdm
 loginctl enable-linger "$TARGET_USER"
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
-  sh -c 'systemctl --user daemon-reload; systemctl --user enable --now uuremote-native.service; systemctl --user restart uuremote-native.service' || true
+  sh -c 'systemctl --user daemon-reload; systemctl --user enable uuremote-native.service; systemctl --user restart --no-block uuremote-native.service' || true
 
 echo "Done. Connect with UU client -> LightDM login screen (select user)."
 echo "xrdp (:10) is a separate session; use UU for the :0 desktop."
