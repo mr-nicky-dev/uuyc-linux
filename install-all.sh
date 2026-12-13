@@ -37,8 +37,14 @@ echo "[3/8] install package"
 apt-get install -y "$TMP/$DEB" >/dev/null
 
 echo "[3b/8] branding: uuyc Linux icon, launcher, window title"
-install -d /usr/share/icons/hicolor/scalable/apps /usr/share/applications
-install -o root -g root -m 0644 "$HERE/assets/uuyc-linux.svg" /usr/share/icons/hicolor/scalable/apps/uuyc-linux.svg
+install -d /usr/share/applications
+for size in 48 128 256; do
+  install -d "/usr/share/icons/hicolor/${size}x${size}/apps"
+  convert "$HERE/assets/uuyc-linux.png" -resize "${size}x${size}" \
+    "/usr/share/icons/hicolor/${size}x${size}/apps/uuyc-linux.png"
+  chmod 0644 "/usr/share/icons/hicolor/${size}x${size}/apps/uuyc-linux.png"
+  chown root:root "/usr/share/icons/hicolor/${size}x${size}/apps/uuyc-linux.png"
+done
 install -o root -g root -m 0644 "$HERE/scripts/uuyc-linux.desktop" /usr/share/applications/uuyc-linux.desktop
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-rename-window.py" /usr/local/bin/uuyc-rename-window
 /usr/local/bin/uuyc-rename-window >/dev/null 2>&1 || true

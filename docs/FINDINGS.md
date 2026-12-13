@@ -132,8 +132,9 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
   replaces it with `uuyc Linux` in place (NUL padded, same file size) and
   keeps a backup at `/usr/local/share/uuyc/uuremote-server.orig`.
 - The launcher `uuyc Linux` (`scripts/uuyc-linux.desktop`) runs `uuyc show`.
-  The icon `assets/uuyc-linux.svg` is our own artwork (solid colour, no
-  gradient, so every renderer shows the same image).
+  The icon `assets/uuyc-linux.png` is the UU远程 app logo (300x300, from the
+  vendor listing on ai-bot.cn). The installer makes 48/128/256 px copies in
+  `hicolor` with ImageMagick.
 
 ### Greeter vs host window (same display)
 

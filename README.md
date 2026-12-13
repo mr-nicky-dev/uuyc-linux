@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/uuyc-linux.svg" width="96" alt="uuyc Linux logo"></p>
+<p align="center"><img src="assets/uuyc-linux.png" width="96" alt="uuyc Linux logo"></p>
 
 # uuyc Linux
 
