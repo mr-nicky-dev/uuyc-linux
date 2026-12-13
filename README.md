@@ -48,6 +48,8 @@ Lokal (dari clone): `sudo ./install-all.sh`
 
 ### Paket .deb
 
+Unduh dari [Releases](https://github.com/mr-nicky-dev/uuyc-linux/releases/latest), atau bangun sendiri:
+
 ```bash
 ./packaging/build-deb.sh                 # hasil: dist/uuyc-linux_<versi>_all.deb
 sudo apt install ./dist/uuyc-linux_0.3.0_all.deb
