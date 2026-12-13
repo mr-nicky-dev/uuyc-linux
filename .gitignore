@@ -22,6 +22,10 @@ secrets*
 *.mp4
 *.wav
 
+# project logos are committed (keep after the *.png rule above)
+!assets/*.png
+!assets/*.svg
+
 # misc
 *.pid
 *.lock
