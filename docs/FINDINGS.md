@@ -123,6 +123,18 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
 - Tested end to end against a local mock (wrong code retries, good code saves
   the token). Real SMS to a live number was not sent from here.
 
+### Branding: "uuyc Linux"
+
+- The project name is **uuyc Linux**. UU Remote stays as the name of the
+  upstream protocol and the NetEase app.
+- The host window title comes from a string inside the vendor binary
+  (`UU Remote Linux host (unofficial)`). `scripts/uuyc-rename-window.py`
+  replaces it with `uuyc Linux` in place (NUL padded, same file size) and
+  keeps a backup at `/usr/local/share/uuyc/uuremote-server.orig`.
+- The launcher `uuyc Linux` (`scripts/uuyc-linux.desktop`) runs `uuyc show`.
+  The icon `assets/uuyc-linux.svg` is our own artwork (solid colour, no
+  gradient, so every renderer shows the same image).
+
 ### Greeter vs host window (same display)
 
 - The host process (`uuremote-server`, user service) opens its own window

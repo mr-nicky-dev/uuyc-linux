@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# UU Remote helper: login / logout / status / show / start / restart.
+# uuyc Linux helper: login / logout / status / show / start / restart.
 set -euo pipefail
 
 TARGET_USER="${UU_TARGET_USER:-kali}"
@@ -124,7 +124,7 @@ cmd_login_phone() {
 cmd_login() {
   local mode="${1:-}"
   echo ""
-  echo "UU Remote - Login"
+  echo "uuyc Linux - Login"
   echo "  1) Scan QR (scan dari app UU Remote)"
   echo "  2) Nomor HP + kode OTP (kirim SMS dari terminal ini)"
   local choice=""

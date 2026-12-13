@@ -1,7 +1,10 @@
-# uuyc-linux-port
+<p align="center"><img src="assets/uuyc-linux.svg" width="96" alt="uuyc Linux logo"></p>
+
+# uuyc Linux
 
 Notes, installers, and fixes for running **UU远程 (NetEase UU Remote)** as a
 *host* on Linux — tested on **Kali Rolling + XFCE over xrdp (X11)**.
+The project name is **uuyc Linux**; the upstream protocol is UU Remote.
 
 Not affiliated with NetEase. No proprietary binaries are included in this repo;
 the installer downloads the third-party native host from its upstream release.
@@ -57,6 +60,8 @@ scripts/
   uuremote-native-autostart.desktop # restart host at every login
   uu-no-compositing.desktop       # autostart: compositing off at login
   xfce-no-compositing.sh          # disable xfwm4 compositing (helps latency)
+  uuyc-linux.desktop              # launcher "uuyc Linux" (opens the host window)
+  uuyc-rename-window.py           # rename the host window title to "uuyc Linux"
   uu-greeter-on-top.sh            # keep the login screen above the host window
   uu-greeter-on-top.service       # systemd unit for the script above
 legacy/

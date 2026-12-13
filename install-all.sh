@@ -36,6 +36,19 @@ curl -fsSL -o "$TMP/$DEB.sha256" "$REL/$DEB.sha256"
 echo "[3/8] install package"
 apt-get install -y "$TMP/$DEB" >/dev/null
 
+echo "[3b/8] branding: uuyc Linux icon, launcher, window title"
+install -d /usr/share/icons/hicolor/scalable/apps /usr/share/applications
+install -o root -g root -m 0644 "$HERE/assets/uuyc-linux.svg" /usr/share/icons/hicolor/scalable/apps/uuyc-linux.svg
+install -o root -g root -m 0644 "$HERE/scripts/uuyc-linux.desktop" /usr/share/applications/uuyc-linux.desktop
+install -o root -g root -m 0755 "$HERE/scripts/uuyc-rename-window.py" /usr/local/bin/uuyc-rename-window
+/usr/local/bin/uuyc-rename-window >/dev/null 2>&1 || true
+command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+
+if [[ -d "$TARGET_HOME/Desktop" ]]; then
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 "$HERE/scripts/uuyc-linux.desktop" \
+    "$TARGET_HOME/Desktop/uuyc-linux.desktop" || true
+fi
+
 echo "[4/8] LightDM + Xvfb :0 (login/user-select screen)"
 # Kali's packaged greeter AppArmor profile blocks bwrap/glycin and xkb reads;
 # the greeter then exits and lightdm fails with "failed to start a greeter".
