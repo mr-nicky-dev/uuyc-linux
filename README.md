@@ -24,6 +24,10 @@ the installer downloads the third-party native host from its upstream release.
 The **official uuyc 4.50 client is abandoned here**: it hangs on its splash
 screen under XFCE/xrdp. A repack script is kept under `legacy/` for reference.
 
+The menu entry **uuyc Linux** opens the *viewer* (device list, "This device"
+card, remote assistance). `uuyc show` opens the host panel
+(device ID / verification code) instead.
+
 Commands: `uuyc login` (QR/phone, then starts the host), `uuyc status`
 (service, display, account, packet loss), `uuyc show`, `uuyc restart`,
 `uuyc logout`, `uuyc devices` (device list from the server), `uuyc viewer`
@@ -61,7 +65,7 @@ scripts/
   uuremote-native-autostart.desktop # restart host at every login
   uu-no-compositing.desktop       # autostart: compositing off at login
   xfce-no-compositing.sh          # disable xfwm4 compositing (helps latency)
-  uuyc-linux.desktop              # launcher "uuyc Linux" (opens the host window)
+  uuyc-linux.desktop              # launcher "uuyc Linux" (device list = viewer)
   uu-follow-display               # autostart: host ikut display sesi login
   uu-host-display-reset           # LightDM: host balik ke :0 setelah logout
   uuremote-native-display.conf    # drop-in: display host dari display.env

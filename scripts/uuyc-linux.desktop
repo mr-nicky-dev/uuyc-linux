@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=uuyc Linux
-GenericName=Remote support host
-Comment=Open the uuyc Linux host window (device ID, code, QR sign-in)
-Exec=uuyc show
+GenericName=Remote support
+Comment=Device list, remote assistance, and this device's ID/code
+Exec=uuyc viewer
 Icon=uuyc-linux
 Terminal=false
 Categories=Network;RemoteAccess;
