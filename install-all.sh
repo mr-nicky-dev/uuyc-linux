@@ -115,6 +115,8 @@ fi
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"
 install -o root -g root -m 0755 "$HERE/scripts/uuyc" /usr/local/bin/uuyc
+# Phone-number login (SMS OTP) needs the signed REST helper.
+install -o root -g root -m 0755 "$HERE/scripts/uuyc-login-phone.py" /usr/local/bin/uuyc-login-phone
 
 # Hostname: JN-SLJ-xxx (random) if still default
 CUR_HOST=$(hostnamectl --static 2>/dev/null || hostname)

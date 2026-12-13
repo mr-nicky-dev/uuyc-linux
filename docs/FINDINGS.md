@@ -105,6 +105,24 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
 - A WireGuard/Tailscale overlay to the client did not produce a direct path
   (relayed via DERP), so it was not a fix here.
 
+### Phone login (SMS OTP)
+
+- The host binary only ships QR login (`/api/v1/login/by_qrcode`). It has no
+  SMS or OTP code path, so `uuyc login 2` used to just print instructions.
+- The API does accept phone login. Found by probing (all signed):
+  - `POST /api/v1/security/mobile/code` `{country_code,mobile,type:"login"}`
+  - `POST /api/v1/login/by_mobile` `{country_code,mobile,code}` → `token`
+    (JWT with `csrf` claim) + `user_id`
+- Request signing: `x-param-sign = hex(HMAC-SHA256(key, METHOD + path +
+  sorted("name=value" joined with "&") over the `x-param-*` headers + raw
+  JSON body))`. The key `alWiSzXZTLu3WfFnw13uBru3` is a constant inside the
+  official client (same for all users). Verified against captured requests.
+- `scripts/uuyc-login-phone.py` implements send + verify and writes
+  `token`, `user_id`, `csrf` into `~/.config/uuremote/config.json` (0600).
+  The host reads the token only at start, so `uuyc` restarts the service.
+- Tested end to end against a local mock (wrong code retries, good code saves
+  the token). Real SMS to a live number was not sent from here.
+
 ### Greeter vs host window (same display)
 
 - The host process (`uuremote-server`, user service) opens its own window

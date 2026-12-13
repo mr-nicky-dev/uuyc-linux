@@ -40,6 +40,7 @@ and disables screensaver/idle blank so the session stays alive.
 Then:
 
 1. Login: `uuyc login` (scan the QR; the host starts after login).
+   Or login with a phone number and SMS code: `uuyc login 2`.
 2. Or open the host window: `uuremote-server show`.
 3. In the client enable **speaker** and **microphone**.
 4. On Linux, pick **`UU-Remote-Microphone`** as the microphone if an app needs it.
@@ -89,6 +90,8 @@ sudo ./scripts/install-login-greeter.sh
 - Menjalankan **LightDM** di **Xvfb `:0`** (greeter dengan daftar user / *Other...*).
 - Host UU capture `:0` → setelah logout, client tetap melihat layar login dan bisa masuk lagi.
 - **xrdp `:10`** tetap terpisah (sesi cadangan). Gunakan UU untuk desktop `:0`.
+- Login nomor HP sekarang jalan dari terminal: `uuyc login 2` minta OTP
+  lewat SMS, lalu tukar kode jadi token. Butuh `python3` (sudah ada di Kali).
 - Jendela host UU (ID perangkat / QR) ikut tampil di `:0`. Tanpa window
   manager, jendela itu bisa menutupi layar login. Service `uu-greeter-on-top`
   menaikkan greeter kembali tiap 2 detik. Cek: `systemctl status uu-greeter-on-top`.

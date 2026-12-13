@@ -57,12 +57,76 @@ start_host() {
   return 1
 }
 
+# Path of the phone/OTP helper (same dir as this script when not installed).
+phone_helper() {
+  if [[ -n "${UU_PHONE_HELPER:-}" ]]; then echo "$UU_PHONE_HELPER"; return 0; fi
+  local h
+  h="$(command -v uuyc-login-phone 2>/dev/null || true)"
+  if [[ -z "$h" ]]; then
+    local self_dir
+    self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    h="$self_dir/uuyc-login-phone.py"
+  fi
+  echo "$h"
+}
+
+# Login pakai nomor HP + kode OTP dari SMS. Token disimpan ke config host.
+cmd_login_phone() {
+  local cc="${1:-}" num="${2:-}" code="" helper
+  helper="$(phone_helper)"
+  if [[ ! -x "$helper" && ! -f "$helper" ]]; then
+    echo "error: helper '$helper' tidak ada (pasang: sudo ./install-all.sh)" >&2
+    return 1
+  fi
+  if [[ -z "$cc" ]]; then
+    read -r -p "Kode negara (contoh 62): +" cc || true
+  fi
+  cc="${cc#+}"; cc="${cc//[[:space:]]/}"; cc="${cc:-62}"
+  if [[ -z "$num" ]]; then
+    read -r -p "Nomor HP (tanpa 0 depan, contoh 81234567890): " num || true
+  fi
+  num="${num//[[:space:]-]/}"; num="${num#0}"
+  if [[ -z "$num" ]]; then
+    echo "Nomor kosong, batal." >&2
+    return 1
+  fi
+
+  echo ""
+  echo "Nomor: +${cc} ${num}"
+  echo "Minta kode OTP lewat SMS..."
+  if ! as_user "$helper" send --country-code "$cc" --mobile "$num"; then
+    echo "Gagal minta OTP. Cek nomor dan koneksi internet." >&2
+    return 1
+  fi
+
+  local i
+  for i in 1 2 3; do
+    read -r -p "Kode OTP dari SMS: " code || true
+    code="${code//[[:space:]]/}"
+    if [[ -z "$code" ]]; then
+      echo "Kode kosong." >&2
+      continue
+    fi
+    echo ""
+    if as_user "$helper" login --country-code "$cc" --mobile "$num" --code "$code"; then
+      echo ""
+      echo "Login berhasil."
+      # Token baru hanya dibaca host saat start; restart supaya device langsung jalan.
+      start_host || true
+      return 0
+    fi
+    echo "Kode salah atau kedaluwarsa. Coba lagi ($i/3)." >&2
+  done
+  echo "Login nomor gagal. Ulangi: uuyc login 2" >&2
+  return 1
+}
+
 cmd_login() {
   local mode="${1:-}"
   echo ""
   echo "UU Remote - Login"
   echo "  1) Scan QR (scan dari app UU Remote)"
-  echo "  2) Nomor HP (login di app HP, lalu bind device pakai QR)"
+  echo "  2) Nomor HP + kode OTP (kirim SMS dari terminal ini)"
   local choice=""
   if [[ -n "$mode" ]]; then
     choice="$mode"
@@ -73,24 +137,8 @@ cmd_login() {
 
   case "$choice" in
     2|phone|nomor|hp|number)
-      local cc="" num=""
-      read -r -p "Kode negara (contoh 62): +" cc || true
-      cc="${cc#+}"; cc="${cc//[[:space:]]/}"; cc="${cc:-62}"
-      read -r -p "Nomor HP (tanpa 0 depan, contoh 81234567890): " num || true
-      num="${num//[[:space:]-]/}"; num="${num#0}"
-      if [[ -z "$num" ]]; then
-        echo "Nomor kosong, batal." >&2
-        return 1
-      fi
-      echo ""
-      echo "Nomor: +${cc} ${num}"
-      echo "Langkah (OTP dikirim/diisi di app UU, BUKAN di terminal ini):"
-      echo "  1) Buka app UU Remote di HP"
-      echo "  2) Login pakai nomor HP -> negara +${cc} -> nomor ${num}"
-      echo "  3) Minta OTP di app lalu masukkan OTP di app"
-      echo "  4) Setelah akun login di HP, scan QR di bawah untuk bind device Linux ini"
-      echo ""
-      read -r -p "Tekan Enter untuk menampilkan QR bind..." _ || true
+      cmd_login_phone "${2:-}" "${3:-}"
+      return $?
       ;;
     *)
       echo ""
@@ -179,7 +227,8 @@ usage() {
 Usage: uuyc <command>
 
 Commands:
-  login     Login UU (pilih QR / nomor HP), lalu start host
+  login     Login UU (pilih QR / nomor HP + OTP), lalu start host
+  login-phone [kode-negara] [nomor]   Login langsung pakai nomor HP + OTP SMS
   logout    Keluar akun UU (hapus token lokal)
   status    Cek service, display, akun, dan packet loss
   show      Buka window host (QR/device ID)
@@ -194,7 +243,8 @@ EOF
 }
 
 case "${1:-}" in
-  login) shift; cmd_login "${1:-}" ;;
+  login) shift; cmd_login "${1:-}" "${2:-}" "${3:-}" ;;
+  login-phone|phone) shift; cmd_login_phone "${1:-}" "${2:-}" ;;
   logout|signout|keluar) shift; cmd_logout "${1:-}" ;;
   status|doctor) cmd_status ;;
   show) cmd_show ;;

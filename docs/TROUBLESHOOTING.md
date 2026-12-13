@@ -119,6 +119,30 @@ systemctl --user import-environment DISPLAY XAUTHORITY
 systemctl --user restart uuremote-native.service
 ```
 
+## Login nomor HP: OTP tidak terkirim / kode ditolak
+
+Versi lama hanya memberi panduan. Sekarang terminal benar-benar meminta OTP:
+
+```bash
+uuyc login 2
+# atau
+uuyc login-phone 62 8123456789
+```
+
+Alur: `POST /api/v1/security/mobile/code` (kirim SMS) → masukkan kode →
+`POST /api/v1/login/by_mobile` → token + `csrf` disimpan ke
+`~/.config/uuremote/config.json` → host di-restart.
+
+Bila gagal:
+- `nomor atau kode negara tidak valid`: nomor hanya angka, tanpa `0` depan,
+  kode negara tanpa `+` (contoh `62`).
+- `ditolak server ... 验证码错误`: kode salah/kedaluwarsa. Ulangi `uuyc login 2`.
+- Tidak ada SMS masuk: pastikan nomor aktif dan bisa terima SMS luar negeri.
+- `config tidak punya client_id/device_id`: jalankan `uuyc start` sekali dulu
+  supaya host mendaftarkan device.
+
+Cek hasil: `uuyc status` → `signed in true`.
+
 ## `uuyc login` selesai tetapi host tidak jalan
 
 The token is only read when the host starts. `uuyc login` now restarts the
