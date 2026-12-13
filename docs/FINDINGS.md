@@ -133,8 +133,8 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
   keeps a backup at `/usr/local/share/uuyc/uuremote-server.orig`.
 - The launcher `uuyc Linux` (`scripts/uuyc-linux.desktop`) runs `uuyc show`.
   The icon `assets/uuyc-linux.png` is the blue propeller + Tux artwork from
-  `~/Downloads` (512x512, transparent background). The installer makes
-  48/128/256 px copies in `hicolor` with ImageMagick.
+  `~/Downloads` (1254x1254, transparent background, stored as-is). The
+  installer makes 48/128/256 px copies in `hicolor` with ImageMagick.
 
 ### Host display follows the session
 
