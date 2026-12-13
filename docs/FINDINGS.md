@@ -169,6 +169,15 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
 - Lifecycle: XFCE autostart runs `uu-follow-display` (host follows the login
   session), LightDM `session-cleanup-script` runs `uu-host-display-reset`
   (host goes back to `:0` for the login screen).
+- Bug found: logging out of the xrdp session (`:10`) does not always reach
+  LightDM, so `display.env` stayed at `:10`. The X socket was gone and every
+  remote connect failed with `x11_init failed with code -1`.
+- Fix 1: the unit's `ExecStart` is `uu-host-run`. It picks the first display
+  that answers (`display.env`, then `:0`, then any local X socket), writes it
+  back to `display.env`, and execs the host on it.
+- Fix 2: `uu-display-guard.service` (root loop, 5 s) checks the socket named
+  in `display.env`; if it is gone, it runs `uuyc display :0`, which restarts
+  the host on the login screen.
 - The vendor package installs two launchers (host and viewer). Both are set
   to `NoDisplay=true`; only "uuyc Linux" stays in the menu.
 

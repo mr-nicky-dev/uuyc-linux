@@ -72,6 +72,9 @@ scripts/
   uuyc-linux.desktop              # launcher "uuyc Linux" (device list = viewer)
   uu-follow-display               # autostart: host ikut display sesi login
   uu-host-display-reset           # LightDM: host balik ke :0 setelah logout
+  uu-host-run                     # start host di layar yang benar-benar hidup
+  uu-display-guard                # root: pindah ke :0 bila layar sesi hilang
+  uu-display-guard.service        # systemd unit untuk penjaga layar
   uuremote-native-display.conf    # drop-in: display host dari display.env
   uuyc-rename-window.py           # rename the host window title to "uuyc Linux"
   uu-greeter-on-top.sh            # keep the login screen above the host window

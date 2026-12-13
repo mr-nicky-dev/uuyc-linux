@@ -1,0 +1,12 @@
+[Unit]
+Description=Keep the UU Remote host on a live X display
+After=lightdm.service
+
+[Service]
+Environment=UU_TARGET_USER=__TARGET_USER__
+ExecStart=/usr/local/bin/uu-display-guard
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

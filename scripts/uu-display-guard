@@ -1,0 +1,23 @@
+#!/bin/sh
+# Keep the UU host on a display that exists.
+#
+# Logging out of an xrdp/XFCE session does not always reach LightDM, so
+# display.env can stay at the dead display (:10). The host then fails to
+# capture and a remote client cannot connect. This loop checks the socket
+# every few seconds and moves the host back to the login screen (:0).
+set -u
+
+TARGET_USER="${UU_TARGET_USER:-kali}"
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+TARGET_HOME="${TARGET_HOME:-/home/$TARGET_USER}"
+FILE="$TARGET_HOME/.config/uuyc/display.env"
+
+while :; do
+  d="$(sed -n 's/^DISPLAY=//p' "$FILE" 2>/dev/null | tail -1)"
+  d="${d:-:0}"
+  if [ ! -S "/tmp/.X11-unix/X${d#:}" ]; then
+    logger -t uu-display-guard "display $d is gone; moving host to :0"
+    UU_TARGET_USER="$TARGET_USER" /usr/local/bin/uuyc display :0 >/dev/null 2>&1 || true
+  fi
+  sleep 5
+done

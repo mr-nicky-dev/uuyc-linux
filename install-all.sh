@@ -122,6 +122,11 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uu-no-composi
 install -o root -g root -m 0755 "$HERE/scripts/xfce-no-compositing.sh" /usr/local/bin/uu-no-compositing
 install -o root -g root -m 0755 "$HERE/scripts/uu-follow-display" /usr/local/bin/uu-follow-display
 install -o root -g root -m 0755 "$HERE/scripts/uu-host-display-reset" /usr/local/bin/uu-host-display-reset
+install -o root -g root -m 0755 "$HERE/scripts/uu-host-run" /usr/local/bin/uu-host-run
+install -o root -g root -m 0755 "$HERE/scripts/uu-display-guard" /usr/local/bin/uu-display-guard
+sed "s/__TARGET_USER__/$TARGET_USER/g" "$HERE/scripts/uu-display-guard.service" \
+  > /etc/systemd/system/uu-display-guard.service
+chmod 0644 /etc/systemd/system/uu-display-guard.service
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-display.conf" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/display.conf"
 install -o root -g root -m 0644 "$HERE/scripts/uu-no-screensaver.sh" /etc/profile.d/uu-no-screensaver.sh
@@ -149,6 +154,7 @@ systemctl daemon-reload
 systemctl reset-failed lightdm >/dev/null 2>&1 || true
 systemctl enable --now lightdm >/dev/null 2>&1 || systemctl restart lightdm
 systemctl enable --now uu-greeter-on-top.service >/dev/null 2>&1 || systemctl restart uu-greeter-on-top.service
+systemctl enable --now uu-display-guard.service >/dev/null 2>&1 || systemctl restart uu-display-guard.service
 loginctl enable-linger "$TARGET_USER" >/dev/null 2>&1 || true
 systemctl start "user@${TARGET_UID}.service" >/dev/null 2>&1 || true
 if [[ ! -S "/run/user/$TARGET_UID/bus" ]]; then

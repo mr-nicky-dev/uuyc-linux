@@ -9,10 +9,12 @@ journalctl --user -u uuremote-native.service -n 50 --no-pager \
   | grep -iE 'x11_init|Desktop unavailable|ScreenCapture|Selected capture'
 ```
 
-- `x11_init failed` / `Desktop unavailable` -> log into the Kali desktop
-  (XFCE) so `:10` exists, then:
+- `x11_init failed` / `Desktop unavailable` -> the host has no live display
+  (often a stale `display.env`). Restart it; `uu-host-run` picks a display
+  that answers and rewrites the file:
   ```bash
   systemctl --user restart uuremote-native.service
+  cat ~/.config/uuyc/display.env
   ```
 - The XFCE autostart restarts the host on each login (`restart`, not
   `start`). Make sure `~/.config/autostart/uuremote-native.desktop` exists.
@@ -224,6 +226,29 @@ sudo ./scripts/install-login-greeter.sh
 - Menjalankan LightDM + Xvfb `:0` dengan greeter (daftar user / Other).
 - UU host capture `:0`, jadi saat logout desktop, client tetap lihat layar login dan bisa masuk lagi.
 - `xrdp` (:10) adalah sesi terpisah; gunakan UU untuk login ke `:0`.
+
+## Tidak bisa connect setelah logout sesi Kali
+
+Gejala: sesi Kali (xrdp `:10`) ditutup, lalu klien UU gagal menyambung;
+log host berisi `x11_init failed with code -1`.
+
+Sebab: `~/.config/uuyc/display.env` masih menunjuk layar sesi yang sudah
+hilang (`:10`). Logout xrdp tidak selalu memicu hook LightDM, jadi file itu
+tidak kembali ke `:0`.
+
+Perbaikan (sudah terpasang):
+- `uu-host-run` (dipakai unit sebagai `ExecStart`) memilih layar pertama yang
+  menjawab: nilai `display.env`, lalu `:0`, lalu socket X lain. Hasilnya
+  ditulis ulang ke `display.env`.
+- `uu-display-guard.service` (root, cek tiap 5 detik) memindahkan host ke
+  `:0` bila socket layar di `display.env` hilang, mis. saat sesi berakhir.
+
+Cek:
+```bash
+cat ~/.config/uuyc/display.env        # harus :0 saat di layar login
+systemctl is-active uu-display-guard
+systemctl --user status uuremote-native
+```
 
 ## Setelah logout, jendela UU menutupi layar pilih user
 

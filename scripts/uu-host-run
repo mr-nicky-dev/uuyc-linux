@@ -1,0 +1,40 @@
+#!/bin/sh
+# Run the UU host on a display that really answers.
+#
+# Why: ~/.config/uuyc/display.env is loaded by the unit and can keep a dead
+# display after the session that owned it ends (for example xrdp :10). The
+# host then fails with "x11_init failed with code -1" and a remote client
+# cannot connect. Here we check the wanted display, then :0, then any other
+# local display, write the result to display.env, and exec the host.
+set -u
+
+answers() {
+  [ -n "${1:-}" ] || return 1
+  DISPLAY="$1" xdpyinfo >/dev/null 2>&1
+}
+
+pick_display() {
+  for d in "${1:-}" :0; do
+    if answers "$d"; then echo "$d"; return 0; fi
+  done
+  for s in /tmp/.X11-unix/X*; do
+    [ -S "$s" ] || continue
+    d=":${s##*X}"
+    if answers "$d"; then echo "$d"; return 0; fi
+  done
+  return 1
+}
+
+chosen="$(pick_display "${DISPLAY:-}")" || {
+  echo "uu-host-run: no X display answers" >&2
+  exit 1
+}
+
+if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
+  f="$HOME/.config/uuyc/display.env"
+  mkdir -p "$HOME/.config/uuyc" 2>/dev/null || true
+  printf 'DISPLAY=%s\n' "$chosen" >"$f" 2>/dev/null || true
+fi
+
+echo "uu-host-run: capturing display $chosen"
+DISPLAY="$chosen" exec /usr/bin/uuremote-server
