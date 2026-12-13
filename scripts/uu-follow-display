@@ -1,0 +1,10 @@
+#!/bin/bash
+# Point the host at the display of the session that just started, then restart
+# it. Used by the XFCE autostart entry, so a login on :10 shows the window
+# there and a login on :0 keeps the login-screen setup.
+set -u
+
+if [ -z "${DISPLAY:-}" ]; then
+  echo "uu-follow-display: DISPLAY kosong, pakai :0" >&2
+fi
+exec /usr/local/bin/uuyc display "${DISPLAY:-:0}"

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=UU Remote native host
-Comment=Restart the unofficial uu-remote-linux host for this session
-Exec=systemctl --user restart --no-block uuremote-native.service
+Name=uuyc Linux host
+Comment=Restart the host and follow this session's display
+Exec=uu-follow-display
 Terminal=false
 X-GNOME-Autostart-enabled=true
 NoDisplay=true

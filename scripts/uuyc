@@ -201,10 +201,13 @@ cmd_status() {
     echo "user systemd: OFFLINE (/run/user/$TARGET_UID/bus tidak ada)"
     warn_user_bus
   fi
-  if [[ -S /tmp/.X11-unix/X0 ]]; then
-    echo "display :0  : ok"
+  local hd hd_sock
+  hd="$(host_display)"
+  hd_sock="/tmp/.X11-unix/X${hd#:}"
+  if [[ -S "$hd_sock" ]]; then
+    echo "display host: $hd (ok)"
   else
-    echo "display :0  : tidak ada (host akan headless)"
+    echo "display host: $hd (tidak ada -> host akan headless)"
   fi
   echo ""
   as_user uuremote-server doctor 2>&1 | sed -n '/-- account and service/,$p' || true
@@ -216,7 +219,50 @@ cmd_status() {
   fi
 }
 
-cmd_show() { as_user uuremote-server show; }
+# Display that the host currently captures (drop-in override, else :0).
+host_display() {
+  local f="$TARGET_HOME/.config/uuyc/display.env"
+  local d=""
+  if [[ -r "$f" ]]; then
+    d="$(sed -n 's/^DISPLAY=//p' "$f" | tail -1)"
+  fi
+  echo "${d:-:0}"
+}
+
+# Point the host at a display and restart it (token/state stay the same).
+cmd_display() {
+  local want="${1:-${DISPLAY:-}}"
+  want="${want%%.*}"
+  if [[ -z "$want" ]]; then
+    echo "error: tidak ada DISPLAY. Pakai: uuyc display :0" >&2
+    return 1
+  fi
+  if [[ ! -S "/tmp/.X11-unix/X${want#:}" ]]; then
+    echo "error: layar $want tidak ada (/tmp/.X11-unix/X${want#:})" >&2
+    return 1
+  fi
+  local dir="$TARGET_HOME/.config/uuyc"
+  mkdir -p "$dir"
+  printf 'DISPLAY=%s\n' "$want" > "$dir/display.env"
+  if [[ "$(id -un)" != "$TARGET_USER" ]]; then
+    chown -R "$TARGET_USER":"$TARGET_USER" "$dir" 2>/dev/null || true
+  fi
+  echo "Host pindah ke layar $want..."
+  start_host
+}
+
+cmd_show() {
+  local cur="${DISPLAY:-}"
+  cur="${cur%%.*}"
+  local have
+  have="$(host_display)"
+  if [[ -n "$cur" && "$cur" != "$have" ]]; then
+    echo "Jendela host ada di layar $have. Anda di layar $cur."
+    echo "Memindahkan host ke layar $cur supaya jendelanya terlihat..."
+    cmd_display "$cur" || return 1
+  fi
+  as_user uuremote-server show
+}
 
 cmd_restart() {
   start_host
@@ -231,7 +277,8 @@ Commands:
   login-phone [kode-negara] [nomor]   Login langsung pakai nomor HP + OTP SMS
   logout    Keluar akun UU (hapus token lokal)
   status    Cek service, display, akun, dan packet loss
-  show      Buka window host (QR/device ID)
+  show      Buka window host (pindah ke layar Anda bila perlu)
+  display   Pindahkan host ke layar tertentu (contoh: uuyc display :0)
   start     Start host (butuh display :0)
   restart   Restart service host
 
@@ -248,6 +295,7 @@ case "${1:-}" in
   logout|signout|keluar) shift; cmd_logout "${1:-}" ;;
   status|doctor) cmd_status ;;
   show) cmd_show ;;
+  display) shift; cmd_display "${1:-}" ;;
   start) start_host ;;
   restart) cmd_restart ;;
   ""|-h|--help|help) usage ;;

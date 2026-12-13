@@ -48,6 +48,19 @@ done
 install -o root -g root -m 0644 "$HERE/scripts/uuyc-linux.desktop" /usr/share/applications/uuyc-linux.desktop
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-rename-window.py" /usr/local/bin/uuyc-rename-window
 /usr/local/bin/uuyc-rename-window >/dev/null 2>&1 || true
+# The package ships its own "UU Remote Linux Host" and "... Viewer" entries.
+# Hide both: our "uuyc Linux" entry replaces the host one.
+for entry in /usr/share/applications/uu-remote-linux.desktop \
+             /usr/share/applications/uu-remote-linux-viewer.desktop; do
+  [ -f "$entry" ] || continue
+  [ -f "$entry.orig-vendor" ] || cp "$entry" "$entry.orig-vendor"
+  if grep -q '^NoDisplay=' "$entry"; then
+    sed -i 's/^NoDisplay=.*/NoDisplay=true/' "$entry"
+  else
+    echo 'NoDisplay=true' >> "$entry"
+  fi
+done
+update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
 
 if [[ -d "$TARGET_HOME/Desktop" ]]; then
@@ -91,6 +104,10 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uu-no-screens
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uu-no-compositing.desktop" \
   "$TARGET_HOME/.config/autostart/uu-no-compositing.desktop"
 install -o root -g root -m 0755 "$HERE/scripts/xfce-no-compositing.sh" /usr/local/bin/uu-no-compositing
+install -o root -g root -m 0755 "$HERE/scripts/uu-follow-display" /usr/local/bin/uu-follow-display
+install -o root -g root -m 0755 "$HERE/scripts/uu-host-display-reset" /usr/local/bin/uu-host-display-reset
+install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-display.conf" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/display.conf"
 install -o root -g root -m 0644 "$HERE/scripts/uu-no-screensaver.sh" /etc/profile.d/uu-no-screensaver.sh
 
 install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml"

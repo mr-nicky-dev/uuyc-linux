@@ -136,6 +136,23 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
   vendor listing on ai-bot.cn). The installer makes 48/128/256 px copies in
   `hicolor` with ImageMagick.
 
+### Host display follows the session
+
+- The host window is drawn by the host process, on the host's own `DISPLAY`.
+  A second `uuremote-server show` does not open a window on another display:
+  it asks the running host, so nothing appears outside the host display.
+  (A second host process does run on another display, but it steals the
+  signaling session and logs `another assist host uses this config`.)
+- Fix: the unit loads `~/.config/uuyc/display.env` after its
+  `Environment=DISPLAY=:0`, so a file value wins. `uuyc display :10` writes it
+  and restarts the service; `uuyc show` does that automatically when
+  `$DISPLAY` differs from the host display.
+- Lifecycle: XFCE autostart runs `uu-follow-display` (host follows the login
+  session), LightDM `session-cleanup-script` runs `uu-host-display-reset`
+  (host goes back to `:0` for the login screen).
+- The vendor package installs two launchers (host and viewer). Both are set
+  to `NoDisplay=true`; only "uuyc Linux" stays in the menu.
+
 ### Greeter vs host window (same display)
 
 - The host process (`uuremote-server`, user service) opens its own window

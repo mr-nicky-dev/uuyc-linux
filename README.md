@@ -61,6 +61,9 @@ scripts/
   uu-no-compositing.desktop       # autostart: compositing off at login
   xfce-no-compositing.sh          # disable xfwm4 compositing (helps latency)
   uuyc-linux.desktop              # launcher "uuyc Linux" (opens the host window)
+  uu-follow-display               # autostart: host ikut display sesi login
+  uu-host-display-reset           # LightDM: host balik ke :0 setelah logout
+  uuremote-native-display.conf    # drop-in: display host dari display.env
   uuyc-rename-window.py           # rename the host window title to "uuyc Linux"
   uu-greeter-on-top.sh            # keep the login screen above the host window
   uu-greeter-on-top.service       # systemd unit for the script above
@@ -95,6 +98,9 @@ sudo ./scripts/install-login-greeter.sh
 - Menjalankan **LightDM** di **Xvfb `:0`** (greeter dengan daftar user / *Other...*).
 - Host UU capture `:0` → setelah logout, client tetap melihat layar login dan bisa masuk lagi.
 - **xrdp `:10`** tetap terpisah (sesi cadangan). Gunakan UU untuk desktop `:0`.
+- Host mengikuti layar yang dipakai: `uuyc show` pindah ke `$DISPLAY`
+  (mis. sesi xrdp `:10`) dan `uuyc display :0` mengembalikannya ke layar login.
+  Aturan ini juga dipasang di autostart login dan hook logout LightDM.
 - Login nomor HP sekarang jalan dari terminal: `uuyc login 2` minta OTP
   lewat SMS, lalu tukar kode jadi token. Butuh `python3` (sudah ada di Kali).
 - Jendela host UU (ID perangkat / QR) ikut tampil di `:0`. Tanpa window

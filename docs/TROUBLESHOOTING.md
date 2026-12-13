@@ -119,6 +119,29 @@ systemctl --user import-environment DISPLAY XAUTHORITY
 systemctl --user restart uuremote-native.service
 ```
 
+## Klik "uuyc Linux" tidak membuka apa-apa
+
+Jendela host dibuka di layar yang di-capture host. Bila Anda login di sesi
+lain (mis. xrdp `:10`) sementara host ada di `:0`, jendelanya tidak terlihat.
+
+```bash
+uuyc status          # lihat "display host"
+uuyc show            # pindah host ke $DISPLAY lalu buka jendela
+uuyc display :0      # balik ke layar login
+```
+
+`uuyc show` menulis `~/.config/uuyc/display.env`. Drop-in
+`uuremote-native-display.conf` memakai file itu, jadi capture dan jendela
+ikut pindah. Autostart login memanggil `uu-follow-display`, dan LightDM
+memanggil `uu-host-display-reset` setelah sesi berakhir.
+
+## Dua entri "UU Remote Linux" di menu aplikasi
+
+Paket vendor memasang dua launcher: *host* (`uuremote-server show`) dan
+*viewer* (`uuremote-viewer ui`). Installer menandai keduanya
+`NoDisplay=true` supaya yang tampil hanya **uuyc Linux**. Salinan asli
+disimpan sebagai `*.orig-vendor` di `/usr/share/applications`.
+
 ## Login nomor HP: OTP tidak terkirim / kode ditolak
 
 Versi lama hanya memberi panduan. Sekarang terminal benar-benar meminta OTP:

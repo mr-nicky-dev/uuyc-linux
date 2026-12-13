@@ -1,0 +1,7 @@
+#!/bin/bash
+# LightDM session-cleanup hook: after a desktop session ends, the login screen
+# (:0) is the only screen left. Point the host back at it so a remote client
+# still sees something.
+set -u
+
+exec /usr/local/bin/uuyc display :0 >/dev/null 2>&1 || true
