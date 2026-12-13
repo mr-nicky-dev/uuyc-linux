@@ -167,7 +167,24 @@ systemctl enable --now lightdm >/dev/null 2>&1 || systemctl restart lightdm
 systemctl enable --now uu-greeter-on-top.service >/dev/null 2>&1 || systemctl restart uu-greeter-on-top.service
 systemctl enable --now uu-display-guard.service >/dev/null 2>&1 || systemctl restart uu-display-guard.service
 loginctl enable-linger "$TARGET_USER" >/dev/null 2>&1 || true
+# /run/user must be root:root 0755; otherwise systemd cannot create
+# /run/user/<uid>, the user manager never starts, and the user-unit host
+# can never run. Repair a stray ownership/mode before starting it.
+if [[ -d /run/user ]]; then
+  if [[ "$(stat -c '%u:%g' /run/user 2>/dev/null)" != "0:0" ||
+        "$(stat -c '%a' /run/user 2>/dev/null)" != "755" ]]; then
+    chown root:root /run/user 2>/dev/null || true
+    chmod 0755 /run/user 2>/dev/null || true
+  fi
+else
+  install -d -o root -g root -m 0755 /run/user 2>/dev/null || true
+fi
+systemctl start "user-runtime-dir@${TARGET_UID}.service" >/dev/null 2>&1 || true
 systemctl start "user@${TARGET_UID}.service" >/dev/null 2>&1 || true
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  [[ -S "/run/user/$TARGET_UID/bus" ]] && break
+  sleep 0.5
+done
 if [[ ! -S "/run/user/$TARGET_UID/bus" ]]; then
   echo "warning: user systemd untuk '$TARGET_USER' tidak aktif." >&2
   echo "         Perbaiki: chown root:root /run/user && chmod 0755 /run/user" >&2

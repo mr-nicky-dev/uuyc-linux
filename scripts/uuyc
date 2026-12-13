@@ -39,7 +39,43 @@ Coba:
 EOF
 }
 
+# Make sure the target user has a live systemd user manager.
+#
+# /run/user must be owned by root:root with mode 0755. If it is not (e.g. a
+# stray `chown -R` left it owned by a normal user), systemd cannot create
+# /run/user/<uid>, so the per-user manager never starts and the (user-unit)
+# host can never run. Repair that here, then start the manager and wait for
+# its D-Bus socket. Needs root; returns 0 only once the bus socket exists.
+ensure_user_manager() {
+  [[ -S "/run/user/$TARGET_UID/bus" ]] && return 0
+  [[ ${EUID:-$(id -u)} -eq 0 ]] || return 1
+
+  if [[ -d /run/user ]]; then
+    if [[ "$(stat -c '%u:%g' /run/user 2>/dev/null)" != "0:0" ||
+          "$(stat -c '%a' /run/user 2>/dev/null)" != "755" ]]; then
+      chown root:root /run/user 2>/dev/null || true
+      chmod 0755 /run/user 2>/dev/null || true
+    fi
+  else
+    install -d -o root -g root -m 0755 /run/user 2>/dev/null || true
+  fi
+
+  loginctl enable-linger "$TARGET_USER" >/dev/null 2>&1 || true
+  systemctl start "user-runtime-dir@${TARGET_UID}.service" >/dev/null 2>&1 || true
+  systemctl start "user@${TARGET_UID}.service" >/dev/null 2>&1 || true
+
+  local i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    [[ -S "/run/user/$TARGET_UID/bus" ]] && return 0
+    sleep 0.5
+  done
+  return 1
+}
+
 start_host() {
+  if ! user_bus_ok; then
+    ensure_user_manager || true
+  fi
   if ! user_bus_ok; then
     warn_user_bus
     return 1
@@ -194,6 +230,9 @@ PY
 
 cmd_status() {
   echo "user        : $TARGET_USER (uid $TARGET_UID)"
+  if ! user_bus_ok; then
+    ensure_user_manager || true
+  fi
   if user_bus_ok; then
     echo "user systemd: ok"
     echo "service     : $(as_user systemctl --user is-active "$UNIT" 2>/dev/null || echo unknown)"

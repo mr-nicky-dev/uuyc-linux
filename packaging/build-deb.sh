@@ -145,7 +145,23 @@ if [ -n "$USER_NAME" ]; then
     > /etc/systemd/system/uu-display-guard.service 2>/dev/null || true
   chmod 0644 /etc/systemd/system/uu-display-guard.service 2>/dev/null || true
   systemctl daemon-reload >/dev/null 2>&1 || true
+  # /run/user must be root:root 0755; otherwise systemd cannot create
+  # /run/user/<uid> and the user-unit host never starts.
+  if [ -d /run/user ]; then
+    if [ "$(stat -c '%u:%g' /run/user 2>/dev/null)" != "0:0" ] || \
+       [ "$(stat -c '%a' /run/user 2>/dev/null)" != "755" ]; then
+      chown root:root /run/user 2>/dev/null || true
+      chmod 0755 /run/user 2>/dev/null || true
+    fi
+  else
+    install -d -o root -g root -m 0755 /run/user 2>/dev/null || true
+  fi
+  USER_UID="$(id -u "$USER_NAME" 2>/dev/null || true)"
   loginctl enable-linger "$USER_NAME" >/dev/null 2>&1 || true
+  if [ -n "$USER_UID" ]; then
+    systemctl start "user-runtime-dir@${USER_UID}.service" >/dev/null 2>&1 || true
+    systemctl start "user@${USER_UID}.service" >/dev/null 2>&1 || true
+  fi
 fi
 
 systemctl enable --now uu-greeter-on-top.service >/dev/null 2>&1 || true
