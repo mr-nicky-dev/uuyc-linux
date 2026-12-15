@@ -64,13 +64,13 @@ def host_fps():
         import subprocess, re
         uid = os.getuid()
         r = subprocess.run(
-            ["journalctl", "--user", "-u", "uuremote-native.service", "-n", "80", "--no-pager"],
+            ["journalctl", "--user", "-u", "uuremote-native.service", "-n", "200", "--no-pager"],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=1.5,
             env={**os.environ, "XDG_RUNTIME_DIR": f"/run/user/{uid}"},
         )
         sent = window = skipped = None
         for line in reversed(r.stdout.splitlines()):
-            m = re.search(r"window_s=(\\d+)\\s+window_sent=(\\d+)\\s+window_skipped=(\\d+)", line)
+            m = re.search(r"window_s=(\d+)\s+window_sent=(\d+)\s+window_skipped=(\d+)", line)
             if m:
                 window, sent, skipped = int(m.group(1)), int(m.group(2)), int(m.group(3))
                 break

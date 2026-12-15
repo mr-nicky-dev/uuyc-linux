@@ -8,6 +8,8 @@
 set -u
 
 xset s off s noblank -dpms 2>/dev/null || true
+# Disable mouse acceleration for more predictable remote/game pointer movement.
+xset m 1/1 0 2>/dev/null || true
 
 DEST="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
 for src in /usr/share/uuyc/xfconf/xfce4-screensaver.xml \
