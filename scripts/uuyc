@@ -405,6 +405,37 @@ cmd_app() {
   as_user python3 "$g"
 }
 
+need_root() {
+  if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
+    echo "error: perintah ini butuh root. Jalankan: sudo uuyc $1" >&2
+    return 1
+  fi
+}
+
+cmd_reboot() {
+  local force="${1:-}"
+  if [[ "$force" != "-y" && "$force" != "--force" ]]; then
+    local ans=""
+    read -r -p "Restart komputer ini sekarang? [y/N]: " ans || true
+    case "${ans:-}" in y|Y|yes|YES) ;; *) echo "Batal."; return 1 ;; esac
+  fi
+  need_root "reboot" || return 1
+  echo "Merestart sistem..."
+  systemctl reboot
+}
+
+cmd_shutdown() {
+  local force="${1:-}"
+  if [[ "$force" != "-y" && "$force" != "--force" ]]; then
+    local ans=""
+    read -r -p "Matikan komputer ini sekarang? [y/N]: " ans || true
+    case "${ans:-}" in y|Y|yes|YES) ;; *) echo "Batal."; return 1 ;; esac
+  fi
+  need_root "shutdown" || return 1
+  echo "Mematikan sistem..."
+  systemctl poweroff
+}
+
 usage() {
   cat <<EOF
 Usage: uuyc <command>
@@ -423,6 +454,8 @@ Commands:
   display   Pindahkan host ke layar tertentu (contoh: uuyc display :0)
   start     Start host (butuh display :0)
   restart   Restart service host
+  reboot    Restart komputer (butuh root)
+  shutdown  Matikan komputer (butuh root)
 
 Contoh:
   uuyc login
@@ -445,6 +478,8 @@ case "${1:-}" in
   display) shift; cmd_display "${1:-}" ;;
   start) start_host ;;
   restart) cmd_restart ;;
+  reboot) shift; cmd_reboot "${1:-}" ;;
+  shutdown|poweroff) shift; cmd_shutdown "${1:-}" ;;
   ""|-h|--help|help) usage ;;
   *) echo "unknown command: $1" >&2; usage; exit 2 ;;
 esac
