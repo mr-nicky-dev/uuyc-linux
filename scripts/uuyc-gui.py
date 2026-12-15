@@ -77,19 +77,20 @@ def account_label():
 class App(Gtk.Window):
     def __init__(self):
         super().__init__(title=TITLE)
-        self.set_border_width(14)
-        self.set_default_size(480, -1)
+        self.set_border_width(18)
+        self.set_default_size(560, -1)
         self.set_position(Gtk.WindowPosition.CENTER)
         self._icon()
+        self._apply_css()
 
         self.number = None          # (kode negara, nomor) setelah kirim OTP
         self._qr_proc = None
 
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         self.add(box)
 
         self.stack = Gtk.Stack()
-        self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
+        self.stack.set_transition_type(Gtk.StackTransitionType.SLIDE_LEFT_RIGHT)
         box.pack_start(self.stack, True, True, 0)
 
         self.stack.add_named(self._build_login(), "login")
@@ -98,6 +99,25 @@ class App(Gtk.Window):
         self.show_all()
         self.refresh()
         self.connect("destroy", self._on_destroy)
+
+    def _apply_css(self):
+        css = b"""
+        window { background: #f6f8fb; }
+        .title { font-size: 20px; font-weight: 700; color: #1f2d3d; }
+        .subtitle { color: #5f6b7a; }
+        .card { background: #ffffff; border: 1px solid #d9e1ea; border-radius: 10px; padding: 12px; }
+        .status { padding: 4px 2px; }
+        button.suggested { background: #2d7ff9; color: #ffffff; border-radius: 8px; padding: 6px 10px; }
+        button.suggested:hover { background: #1f6fe0; }
+        button.danger { color: #b42318; }
+        notebook header tabs tab { padding: 4px 10px; }
+        """
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css)
+        screen = Gdk.Screen.get_default()
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
 
     def _icon(self):
         try:
@@ -119,17 +139,18 @@ class App(Gtk.Window):
     def _build_login(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
 
-        head = Gtk.Label()
-        head.set_markup("<big><b>Masuk ke uuyc Linux</b></big>")
+        head = Gtk.Label(label="Masuk ke uuyc Linux")
         head.set_xalign(0)
+        head.get_style_context().add_class("title")
         page.pack_start(head, False, False, 0)
 
         hint = Gtk.Label(label="Pilih cara masuk: nomor HP, atau scan QR.")
         hint.set_xalign(0)
-        hint.get_style_context().add_class("dim-label")
+        hint.get_style_context().add_class("subtitle")
         page.pack_start(hint, False, False, 0)
 
         nb = Gtk.Notebook()
+        nb.set_margin_top(6)
         nb.append_page(self._page_phone(), Gtk.Label(label="Nomor HP"))
         nb.append_page(self._page_qr(), Gtk.Label(label="QR"))
         page.pack_start(nb, True, True, 0)
@@ -139,6 +160,7 @@ class App(Gtk.Window):
         self.login_status.set_line_wrap(True)
         self.login_status.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
         self.login_status.set_max_width_chars(64)
+        self.login_status.get_style_context().add_class("status")
         page.pack_start(self.login_status, False, False, 0)
         return page
 
@@ -174,6 +196,7 @@ class App(Gtk.Window):
 
         self.login_btn = Gtk.Button(label="Masuk dengan nomor")
         self.login_btn.set_sensitive(False)
+        self.login_btn.get_style_context().add_class("suggested")
         self.login_btn.connect("clicked", lambda *_: self.on_login())
         g.attach(self.login_btn, 0, 3, 4, 1)
 
@@ -193,6 +216,7 @@ class App(Gtk.Window):
 
         row = Gtk.Box(spacing=8)
         self.qr_btn = Gtk.Button(label="Tampilkan QR")
+        self.qr_btn.get_style_context().add_class("suggested")
         self.qr_btn.connect("clicked", lambda *_: self.on_qr())
         row.pack_start(self.qr_btn, False, False, 0)
         self.qr_check = Gtk.Button(label="Sudah scan, cek")
@@ -212,17 +236,18 @@ class App(Gtk.Window):
     def _build_devices(self):
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
 
-        self.acc_label = Gtk.Label()
+        self.acc_label = Gtk.Label(label="uuyc Linux")
         self.acc_label.set_xalign(0)
-        self.acc_label.set_markup("<big><b>uuyc Linux</b></big>")
+        self.acc_label.get_style_context().add_class("title")
         page.pack_start(self.acc_label, False, False, 0)
 
         self.acc_sub = Gtk.Label(label="")
         self.acc_sub.set_xalign(0)
-        self.acc_sub.get_style_context().add_class("dim-label")
+        self.acc_sub.get_style_context().add_class("subtitle")
         page.pack_start(self.acc_sub, False, False, 0)
 
-        frame = Gtk.Frame(label="Device di akun ini")
+        frame = Gtk.Frame(label=" Device di akun ini ")
+        frame.get_style_context().add_class("card")
         self.dev_label = Gtk.Label()
         self.dev_label.set_xalign(0)
         self.dev_label.set_yalign(0)
@@ -242,11 +267,15 @@ class App(Gtk.Window):
         page.pack_start(frame, True, True, 0)
 
         row = Gtk.Box(spacing=8)
-        for label, cb in (("Buka daftar device", self.on_viewer),
-                          ("Jendela host", self.on_host),
-                          ("Muat ulang", self.on_reload),
-                          ("Keluar akun", self.on_logout)):
+        for label, cb, style in (
+            ("Buka daftar device", self.on_viewer, "suggested"),
+            ("Jendela host", self.on_host, ""),
+            ("Muat ulang", self.on_reload, ""),
+            ("Keluar akun", self.on_logout, "danger"),
+        ):
             btn = Gtk.Button(label=label)
+            if style:
+                btn.get_style_context().add_class(style)
             btn.connect("clicked", lambda _b, f=cb: f())
             row.pack_start(btn, True, True, 0)
         page.pack_start(row, False, False, 0)
