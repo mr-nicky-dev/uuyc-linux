@@ -11,6 +11,20 @@ xset s off s noblank -dpms 2>/dev/null || true
 # Disable mouse acceleration for more predictable remote/game pointer movement.
 xset m 1/1 0 2>/dev/null || true
 
+# Prevent UU mic-input null sink from hijacking default speaker output.
+# (uu-remote-mic-input is for client-mic injection only.)
+if command -v pactl >/dev/null 2>&1; then
+  if ! pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -qx 'uu-desktop-output'; then
+    pactl load-module module-null-sink sink_name=uu-desktop-output       sink_properties=device.description=UU-Desktop-Output rate=48000 channels=2 >/dev/null 2>&1 || true
+  fi
+  def="$(pactl get-default-sink 2>/dev/null || true)"
+  if [ "$def" = "uu-remote-mic-input" ] || [ -z "$def" ]; then
+    pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -v '^uu-remote-mic-input$' | head -1 | while read -r s; do
+      [ -n "$s" ] && pactl set-default-sink "$s" >/dev/null 2>&1 || true
+    done
+  fi
+fi
+
 DEST="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
 for src in /usr/share/uuyc/xfconf/xfce4-screensaver.xml \
            /usr/share/uuyc/xfconf/xfce4-power-manager.xml; do
