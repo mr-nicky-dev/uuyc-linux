@@ -6,6 +6,7 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gtk, Gdk, GLib, Pango
+import cairo
 
 REFRESH_MS = int(os.environ.get("UU_OVERLAY_MS", "1000"))
 
@@ -129,6 +130,14 @@ class Overlay(Gtk.Window):
         display = Gdk.Display.get_default()
         monitor = display.get_primary_monitor() or display.get_monitor(0)
         geom = monitor.get_geometry()
+        # Click-through: do not steal mouse clicks from windows behind the overlay.
+        try:
+            win = self.get_window()
+            if win is not None:
+                empty = cairo.Region()
+                win.input_shape_combine_region(empty, 0, 0)
+        except Exception:
+            pass
         # place after realization so size is known
         GLib.idle_add(self._place_now, geom)
 
