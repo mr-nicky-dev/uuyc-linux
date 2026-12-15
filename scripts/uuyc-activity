@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# uuyc-activity: quick read-only snapshot of activity on this PC.
+set -u
+
+HOST_USER="${UU_TARGET_USER:-kali}"
+LINES="${UU_ACTIVITY_LINES:-15}"
+
+sec() { printf '\n=== %s ===\n' "$1"; }
+run() { "$@" 2>&1 || true; }
+
+sec "Waktu / uptime"
+run date
+run uptime
+
+sec "User & sesi login"
+run who
+echo
+run loginctl list-sessions --no-pager
+
+sec "CPU / memory / swap"
+run free -h
+echo
+run top -b -n1 | head -12
+
+sec "Proses teratas (CPU)"
+run ps -eo pid,user,%cpu,%mem,stat,etime,command --sort=-%cpu | head -n "$((LINES+1))"
+
+sec "Proses teratas (memory)"
+run ps -eo pid,user,%cpu,%mem,stat,etime,command --sort=-%mem | head -n "$((LINES+1))"
+
+sec "Disk"
+run df -hT -x tmpfs -x devtmpfs
+
+sec "Jaringan (koneksi aktif ESTAB)"
+run ss -tunap state established | head -n "$((LINES+1))"
+
+sec "Port listening"
+run ss -tunlp | head -n "$((LINES+1))"
+
+sec "Display X / sesi grafis"
+run ls -l /tmp/.X11-unix/ 2>/dev/null || echo "(tidak ada /tmp/.X11-unix)"
+echo
+run ps -eo pid,user,stat,command | grep -E 'Xorg|Xvfb|xrdp|lightdm|xfce4-session' | grep -v grep || echo "(tidak ada proses grafis utama)"
+
+sec "Layanan gagal (system)"
+run systemctl --failed --no-pager --plain 2>/dev/null | head -20
+
+sec "Layanan gagal (user $HOST_USER)"
+if id "$HOST_USER" >/dev/null 2>&1; then
+  uid="$(id -u "$HOST_USER")"
+  run sudo -u "$HOST_USER" XDG_RUNTIME_DIR="/run/user/$uid" systemctl --user --failed --no-pager --plain 2>/dev/null | head -20
+else
+  echo "(user $HOST_USER tidak ditemukan)"
+fi
+
+sec "UU Remote host (uuyc status)"
+if command -v uuyc >/dev/null 2>&1; then
+  run uuyc status
+else
+  run /usr/local/bin/uuyc status
+fi
+
+sec "Log UU Remote terbaru"
+if id "$HOST_USER" >/dev/null 2>&1; then
+  uid="$(id -u "$HOST_USER")"
+  run sudo -u "$HOST_USER" XDG_RUNTIME_DIR="/run/user/$uid" journalctl --user -u uuremote-native.service -n 30 --no-pager
+else
+  echo "(user $HOST_USER tidak ditemukan)"
+fi
+
+sec "Selesai"
+echo "Snapshot selesai."

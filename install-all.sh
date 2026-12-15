@@ -224,6 +224,7 @@ fi
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"
 install -o root -g root -m 0755 "$HERE/scripts/uuyc" /usr/local/bin/uuyc
+install -o root -g root -m 0755 "$HERE/scripts/uuyc-activity" /usr/local/bin/uuyc-activity
 # uuyc Linux app (login nomor HP / QR + device list) needs the signed helper.
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-login-phone.py" /usr/local/bin/uuyc-login-phone
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-gui.py" /usr/local/bin/uuyc-gui
