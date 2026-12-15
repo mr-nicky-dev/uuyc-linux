@@ -138,6 +138,11 @@ class Overlay(Gtk.Window):
         self._tick()
 
     def _place(self, _w=None):
+        # Enable RGBA visual for real transparency when compositor is active.
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
         display = Gdk.Display.get_default()
         monitor = display.get_primary_monitor() or display.get_monitor(0)
         geom = monitor.get_geometry()
