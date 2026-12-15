@@ -110,17 +110,14 @@ class Overlay(Gtk.Window):
 
         css = b"""
         window {
-            background-image: linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.02));
-            background-color: rgba(20, 30, 45, 0.06);
-            border: 1px solid rgba(255,255,255,0.22);
-            border-top-color: rgba(255,255,255,0.45);
-            border-left-color: rgba(255,255,255,0.32);
-            border-radius: 14px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.10);
+            background: transparent;
+            background-color: rgba(0,0,0,0);
+            border: none;
+            box-shadow: none;
         }
         label {
             color: #f3fff9;
-            text-shadow: 0 1px 4px rgba(0,0,0,0.90);
+            text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.75);
         }
         """
         provider = Gtk.CssProvider()
@@ -158,8 +155,8 @@ class Overlay(Gtk.Window):
         GLib.idle_add(self._place_now, geom)
 
     def _place_now(self, geom):
-        w, h = self.get_size()
-        x = geom.x + geom.width - w - 12
+        # top-left corner
+        x = geom.x + 12
         y = geom.y + 12
         self.move(max(geom.x, x), max(geom.y, y))
         return False
