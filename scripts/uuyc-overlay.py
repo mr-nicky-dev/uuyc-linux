@@ -99,6 +99,12 @@ class Overlay(Gtk.Window):
         self.set_resizable(False)
         self.set_border_width(8)
 
+        screen = Gdk.Screen.get_default()
+        visual = screen.get_rgba_visual()
+        if visual:
+            self.set_visual(visual)
+        self.set_app_paintable(True)
+
         self.label = Gtk.Label()
         self.label.set_xalign(0.0)
         self.label.set_justify(Gtk.Justification.LEFT)
@@ -109,7 +115,7 @@ class Overlay(Gtk.Window):
         self.add(self.label)
 
         css = b"""
-        window {
+        window, .overlay-bg {
             background: transparent;
             background-color: rgba(0,0,0,0);
             border: none;
@@ -122,17 +128,25 @@ class Overlay(Gtk.Window):
         """
         provider = Gtk.CssProvider()
         provider.load_from_data(css)
-        screen = Gdk.Screen.get_default()
         Gtk.StyleContext.add_provider_for_screen(
             screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
         )
+        self.get_style_context().add_class("overlay-bg")
 
         self._cpu_prev = None
         self.connect("realize", self._place)
+        self.connect("draw", self._on_draw)
         self.connect("destroy", Gtk.main_quit)
         self.show_all()
         GLib.timeout_add(REFRESH_MS, self._tick)
         self._tick()
+
+    def _on_draw(self, _widget, cr):
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        return False
 
     def _place(self, _w=None):
         # Enable RGBA visual for real transparency when compositor is active.
