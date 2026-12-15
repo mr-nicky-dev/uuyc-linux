@@ -52,7 +52,7 @@ Unduh dari [Releases](https://github.com/mr-nicky-dev/uuyc-linux/releases/latest
 
 ```bash
 ./packaging/build-deb.sh                 # hasil: dist/uuyc-linux_<versi>_all.deb
-sudo apt install ./dist/uuyc-linux_0.3.1_all.deb
+sudo apt install ./dist/uuyc-linux_0.3.2_all.deb
 ```
 
 Paket berisi semua file, unit systemd, ikon, dan aplikasi `uuyc Linux`.

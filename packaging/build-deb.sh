@@ -11,7 +11,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
-VERSION="${VERSION:-${UUYC_VERSION:-0.3.1}}"
+VERSION="${VERSION:-${UUYC_VERSION:-0.3.2}}"
 OUT="${OUT:-$ROOT/dist}"
 NAME="uuyc-linux"
 PKG="${NAME}_${VERSION}_all.deb"

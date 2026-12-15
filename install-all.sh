@@ -12,6 +12,26 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 if [[ $EUID -ne 0 ]]; then echo "error: run as root (sudo $0)" >&2; exit 1; fi
 if [[ -z "${TARGET_HOME:-}" ]]; then echo "error: user '$TARGET_USER' not found" >&2; exit 1; fi
 
+# Sanity check: required source files must exist.
+for req in \
+  "$HERE/scripts/uuyc" \
+  "$HERE/scripts/uuyc-activity" \
+  "$HERE/scripts/uuyc-overlay.py" \
+  "$HERE/scripts/uuyc-gui.py" \
+  "$HERE/scripts/uuyc-login-phone.py" \
+  "$HERE/scripts/uuremote-native.service" \
+  "$HERE/scripts/uuremote-native-microphone.conf" \
+  "$HERE/scripts/uuremote-native-tune.conf" \
+  "$HERE/scripts/uuremote-native-quality.conf" \
+  "$HERE/scripts/uu-host-run" \
+  "$HERE/scripts/uu-display-guard" \
+  "$HERE/scripts/uu-wait-x11"; do
+  if [[ ! -f "$req" ]]; then
+    echo "error: file sumber tidak ada: $req" >&2
+    exit 1
+  fi
+done
+
 case "$(dpkg --print-architecture)" in
   amd64) DEB_ARCH=amd64 ;;
   arm64) DEB_ARCH=arm64 ;;
