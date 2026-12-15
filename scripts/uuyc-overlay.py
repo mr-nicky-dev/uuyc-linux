@@ -109,8 +109,19 @@ class Overlay(Gtk.Window):
         self.add(self.label)
 
         css = b"""
-        window { background-color: rgba(10,10,10,0.82); border: 1px solid rgba(255,255,255,0.18); border-radius: 8px; }
-        label { color: #00ff7b; }
+        window {
+            background-image: linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.06));
+            background-color: rgba(30, 40, 60, 0.28);
+            border: 1px solid rgba(255,255,255,0.35);
+            border-top-color: rgba(255,255,255,0.55);
+            border-left-color: rgba(255,255,255,0.45);
+            border-radius: 14px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+        }
+        label {
+            color: #eafff6;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.65);
+        }
         """
         provider = Gtk.CssProvider()
         provider.load_from_data(css)
