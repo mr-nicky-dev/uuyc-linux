@@ -268,8 +268,11 @@ Done (user: $TARGET_USER).
 EOF
 
 # Interactive login (QR / nomor HP guided) when running in a terminal.
-SIGNED_IN=$(runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server doctor 2>&1 | awk '/signed in/{print $3; exit}')
-if [ "${SIGNED_IN:-false}" != "true" ]; then
+DOCTOR_OUT=$(runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server doctor 2>&1 || true)
+SIGNED_IN=$(printf '%s\n' "$DOCTOR_OUT" | awk '/signed in/{print $3; exit}')
+if [ "$SIGNED_IN" = "true" ]; then
+  :
+elif [ "$SIGNED_IN" = "false" ]; then
   if [ -t 0 ] || [ -t 1 ]; then
     echo ""
     echo "=== Login UU ==="
@@ -278,4 +281,8 @@ if [ "${SIGNED_IN:-false}" != "true" ]; then
     echo ""
     echo "Belum login UU. Jalankan: uuyc login"
   fi
+else
+  echo ""
+  echo "Status login UU belum bisa dipastikan (doctor gagal). Cek: uuyc status"
+  printf '%s\n' "$DOCTOR_OUT" | tail -n 5
 fi

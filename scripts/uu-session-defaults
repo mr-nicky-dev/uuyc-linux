@@ -13,15 +13,32 @@ xset m 1/1 0 2>/dev/null || true
 
 # Prevent UU mic-input null sink from hijacking default speaker output.
 # (uu-remote-mic-input is for client-mic injection only.)
-if command -v pactl >/dev/null 2>&1; then
+fix_audio_default_sink() {
+  command -v pactl >/dev/null 2>&1 || return 0
   if ! pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -qx 'uu-desktop-output'; then
-    pactl load-module module-null-sink sink_name=uu-desktop-output       sink_properties=device.description=UU-Desktop-Output rate=48000 channels=2 >/dev/null 2>&1 || true
+    pactl load-module module-null-sink sink_name=uu-desktop-output \
+      sink_properties=device.description=UU-Desktop-Output rate=48000 channels=2 >/dev/null 2>&1 || true
   fi
   def="$(pactl get-default-sink 2>/dev/null || true)"
   if [ "$def" = "uu-remote-mic-input" ] || [ -z "$def" ]; then
     pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -v '^uu-remote-mic-input$' | head -1 | while read -r s; do
       [ -n "$s" ] && pactl set-default-sink "$s" >/dev/null 2>&1 || true
     done
+  fi
+}
+fix_audio_default_sink
+# Keep guarding in background (uuremote-server may reset defaults on reconnect).
+if command -v pactl >/dev/null 2>&1; then
+  mkdir -p "${XDG_RUNTIME_DIR:-/tmp}" 2>/dev/null || true
+  lock="${XDG_RUNTIME_DIR:-/tmp}/uuyc-audio-guard.lock"
+  if mkdir "$lock" 2>/dev/null; then
+    (
+      trap 'rmdir "$lock" >/dev/null 2>&1 || true; exit 0' INT TERM EXIT
+      while :; do
+        fix_audio_default_sink
+        sleep 10
+      done
+    ) >/dev/null 2>&1 &
   fi
 fi
 
