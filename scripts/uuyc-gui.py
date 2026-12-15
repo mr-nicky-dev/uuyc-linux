@@ -353,27 +353,40 @@ class App(Gtk.Window):
             self.qr_info.set_text("Gagal membuka QR: %s" % err)
             return False
         if signed_in():
-            self.qr_info.set_text("Login QR berhasil.")
-            run([uuyc_cmd(), "restart"])
-            self.refresh()
+            self.qr_info.set_text("Login QR berhasil. Merestart host ...")
+            self._restart_host_then_refresh()
         else:
             self.qr_info.set_text("QR ditutup. Belum masuk. Klik Tampilkan QR lagi "
                                   "atau cek ulang.")
         return False
 
+    def _restart_host_then_refresh(self):
+        def work():
+            ok, _ = run([uuyc_cmd(), "restart"])
+            GLib.idle_add(self._after_restart, ok)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _after_restart(self, ok):
+        if not ok:
+            self.set_status("Masuk, tetapi restart host gagal: uuyc restart")
+        self.refresh()
+        return False
+
     def check_qr(self):
         if signed_in():
-            self.qr_info.set_text("Login QR berhasil.")
-            run([uuyc_cmd(), "restart"])
-            self.refresh()
+            self.qr_info.set_text("Login QR berhasil. Merestart host ...")
+            self._restart_host_then_refresh()
         else:
             self.qr_info.set_text("Belum masuk. Scan QR dulu.")
 
     def on_viewer(self):
-        run([uuyc_cmd(), "viewer"], timeout=15)
+        threading.Thread(target=lambda: run([uuyc_cmd(), "viewer"], timeout=15),
+                         daemon=True).start()
 
     def on_host(self):
-        run([uuyc_cmd(), "show"], timeout=15)
+        threading.Thread(target=lambda: run([uuyc_cmd(), "show"], timeout=15),
+                         daemon=True).start()
 
     def on_reload(self):
         self.load_devices()
@@ -384,10 +397,16 @@ class App(Gtk.Window):
                               buttons=Gtk.ButtonsType.YES_NO,
                               text="Keluar dari akun UU di device ini?")
         d.format_secondary_text("Token lokal dihapus. Masuk lagi dengan nomor HP atau QR.")
-        if d.run() == Gtk.ResponseType.YES:
-            run([uuyc_cmd(), "logout", "-y"], timeout=60)
+        answer = d.run()
         d.destroy()
-        self.refresh()
+        if answer == Gtk.ResponseType.YES:
+            self.set_status("Keluar akun ...")
+            def work():
+                run([uuyc_cmd(), "logout", "-y"], timeout=60)
+                GLib.idle_add(self.refresh)
+            threading.Thread(target=work, daemon=True).start()
+        else:
+            self.refresh()
 
     # -------------------------------------------------------------- state
     def refresh(self):

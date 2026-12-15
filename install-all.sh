@@ -48,6 +48,7 @@ done
 # The viewer sets its window/taskbar icon by name "uu-remote-linux", so that
 # SVG from the package is replaced with our logo (backup kept once).
 brand_svg=/usr/share/icons/hicolor/scalable/apps/uu-remote-linux.svg
+install -d "$(dirname "$brand_svg")"
 if [ -f "$brand_svg" ]; then
   install -d /usr/local/share/uuyc
   [ -f /usr/local/share/uuyc/uu-remote-linux.svg.orig ] || \
@@ -153,10 +154,27 @@ install -d /etc/systemd/logind.conf.d
 install -o root -g root -m 0644 "$HERE/scripts/logind.conf.d/99-uu-no-idle.conf" /etc/systemd/logind.conf.d/99-uu-no-idle.conf
 systemctl restart systemd-logind >/dev/null 2>&1 || true
 # xrdp-sesman: keep disconnected/idle sessions
+set_ini_key() { # file section key value
+  local f="$1" section="$2" k="$3" v="$4"
+  [ -f "$f" ] || return 0
+  if grep -qE "^${k}=" "$f"; then
+    sed -i "s|^${k}=.*|${k}=${v}|" "$f"
+    return 0
+  fi
+  if grep -qE "^\[${section}\]" "$f"; then
+    awk -v section="[$section]" -v kv="$k=$v" '
+      !done && $0 == section { print; print kv; done=1; next }
+      { print }
+      END { if (!done) print kv }
+    ' "$f" > "${f}.tmp" && mv "${f}.tmp" "$f"
+  else
+    printf '\n[%s]\n%s=%s\n' "$section" "$k" "$v" >> "$f"
+  fi
+}
 if [ -f /etc/xrdp/sesman.ini ]; then
-  sed -i 's/^KillDisconnected=.*/KillDisconnected=false/' /etc/xrdp/sesman.ini
-  sed -i 's/^DisconnectedTimeLimit=.*/DisconnectedTimeLimit=0/' /etc/xrdp/sesman.ini
-  sed -i 's/^IdleTimeLimit=.*/IdleTimeLimit=0/' /etc/xrdp/sesman.ini
+  set_ini_key /etc/xrdp/sesman.ini Sessions KillDisconnected false
+  set_ini_key /etc/xrdp/sesman.ini Sessions DisconnectedTimeLimit 0
+  set_ini_key /etc/xrdp/sesman.ini Sessions IdleTimeLimit 0
   systemctl restart xrdp-sesman >/dev/null 2>&1 || true
 fi
 

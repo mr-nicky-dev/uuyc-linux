@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # uuyc-ffmpeg: ffmpeg shim for the UU host.
 #
 # Why: uuremote-server builds a fixed libx264 command from the viewer's
@@ -18,6 +18,8 @@
 #   UUYC_VIDEO_PROFILE    h264 profile (default main; "baseline" disables CABAC)
 #   UUYC_FFMPEG_REAL      real ffmpeg binary (default /usr/bin/ffmpeg)
 
+set -u
+
 REAL="${UUYC_FFMPEG_REAL:-/usr/bin/ffmpeg}"
 [ -x "$REAL" ] || REAL="$(command -v ffmpeg.real 2>/dev/null || true)"
 [ -x "$REAL" ] || REAL=/usr/bin/ffmpeg
@@ -30,7 +32,10 @@ PRESET="${UUYC_VIDEO_PRESET:-veryfast}"
 PROFILE="${UUYC_VIDEO_PROFILE:-main}"
 
 log() {
-  d="${XDG_CACHE_HOME:-$HOME/.cache}/uuyc"
+  local d base
+  base="${XDG_CACHE_HOME:-${HOME:-}}"
+  [ -n "$base" ] || return 0
+  d="$base/uuyc"
   mkdir -p "$d" 2>/dev/null || return 0
   printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$d/ffmpeg.log" 2>/dev/null || true
 }
@@ -38,14 +43,16 @@ log() {
 # Only the real desktop capture. Probes (lavfi color bars, hevc capability
 # checks) keep their own arguments.
 is_video() {
-  case " $* " in
-    *" x11grab "*) return 0 ;;
-  esac
+  local a
+  for a in "$@"; do
+    [ "$a" = "x11grab" ] && return 0
+  done
   return 1
 }
 
 # Multiply a "-b:v 600k" style value by FACTOR, clamped.
 bump() {
+  local v n
   v="$1"
   case "$v" in
     *k|*K) n="${v%[kK]}" ;;
@@ -65,34 +72,27 @@ if ! is_video "$@"; then
   exec "$REAL" "$@"
 fi
 
-# Rebuild the argument list.
-set -- "$@"
-out=""
-enc_habit=""
+# Rebuild the argument list while preserving original argv boundaries.
+out=()
 while [ $# -gt 0 ]; do
   a="$1"; shift
   case "$a" in
     -preset)
-      [ $# -gt 0 ] && { shift; a="-preset"; out="$out $a $PRESET"; enc_habit=1; } ;;
+      if [ $# -gt 0 ]; then shift; out+=(-preset "$PRESET"); else out+=("$a"); fi ;;
     -profile:v)
-      if [ $# -gt 0 ]; then
-        shift
-        out="$out -profile:v $PROFILE"
-        enc_habit=1
-      fi ;;
+      if [ $# -gt 0 ]; then shift; out+=(-profile:v "$PROFILE"); else out+=("$a"); fi ;;
     -b:v|-maxrate|-bufsize)
       if [ $# -gt 0 ]; then
         nv="$(bump "$1")"
         shift
-        out="$out $a $nv"
+        out+=("$a" "$nv")
+      else
+        out+=("$a")
       fi ;;
     *)
-      # Quote for the log only; args are passed as a list below.
-      out="$out $a" ;;
+      out+=("$a") ;;
   esac
 done
 
-# shellcheck disable=SC2086
-log "video:$(printf ' %s' $out)"
-# shellcheck disable=SC2086
-exec "$REAL" $out
+log "video: $(printf '%q ' "${out[@]}")"
+exec "$REAL" "${out[@]}"

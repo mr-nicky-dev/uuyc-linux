@@ -276,6 +276,10 @@ cmd_display() {
     echo "error: tidak ada DISPLAY. Pakai: uuyc display :0" >&2
     return 1
   fi
+  if [[ ! "$want" =~ ^:[0-9]+$ ]]; then
+    echo "error: DISPLAY tidak valid: $want (contoh: :0)" >&2
+    return 1
+  fi
   if [[ ! -S "/tmp/.X11-unix/X${want#:}" ]]; then
     echo "error: layar $want tidak ada (/tmp/.X11-unix/X${want#:})" >&2
     return 1

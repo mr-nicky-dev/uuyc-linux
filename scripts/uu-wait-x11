@@ -1,15 +1,41 @@
 #!/bin/sh
 # Wait until an X display answers before starting the UU host.
-# usage: uu-wait-x11 [display] [timeout_seconds]
+# usage: uu-wait-x11 [display|any] [timeout_seconds]
 display="${1:-:0}"
 tries="${2:-120}"
 i=0
+
+answers() {
+  [ -n "${1:-}" ] || return 1
+  DISPLAY="$1" xdpyinfo >/dev/null 2>&1
+}
+
+pick_any() {
+  for s in /tmp/.X11-unix/X*; do
+    [ -S "$s" ] || continue
+    d=":${s##*X}"
+    if answers "$d"; then echo "$d"; return 0; fi
+  done
+  return 1
+}
+
 while [ "$i" -lt "$tries" ]; do
-  if DISPLAY="$display" xdpyinfo >/dev/null 2>&1; then
-    exit 0
+  if [ "$display" = "any" ] || [ -z "$display" ]; then
+    if pick_any >/dev/null 2>&1; then
+      exit 0
+    fi
+  else
+    if answers "$display"; then
+      exit 0
+    fi
   fi
   i=$((i + 1))
   sleep 1
 done
-echo "uu-wait-x11: timed out waiting for X display $display" >&2
+
+if [ "$display" = "any" ] || [ -z "$display" ]; then
+  echo "uu-wait-x11: timed out waiting for any X display" >&2
+else
+  echo "uu-wait-x11: timed out waiting for X display $display" >&2
+fi
 exit 1
