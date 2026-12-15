@@ -29,7 +29,7 @@ install_file() { # mode  src  dst
 echo "[1/5] files"
 for f in uuyc uuyc-gui.py uuyc-login-phone.py uuyc-rename-window.py \
          uu-host-run uu-display-guard uu-greeter-on-top.sh uu-wait-x11 \
-         xfce-no-compositing.sh uu-follow-display uu-host-display-reset uuyc-activity uuyc-overlay.py; do
+         xfce-no-compositing.sh uu-follow-display uu-host-display-reset uuyc-activity uuyc-overlay.py uuyc-mousecheck; do
   case "$f" in
     uuyc-gui.py)          target=/usr/local/bin/uuyc-gui ;;
     uuyc-login-phone.py)  target=/usr/local/bin/uuyc-login-phone ;;

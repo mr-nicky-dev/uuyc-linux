@@ -513,6 +513,7 @@ Commands:
   restart   Restart service host
   activity  Cek seluruh aktivitas PC (sesi, CPU/RAM, jaringan, UU host)
   overlay   Overlay layar pojok kanan atas (FPS/load): on|off|status
+  mousecheck  Cek gerakan mouse (debug loncat/acak): [interval] [count]
   reboot    Restart komputer (butuh root)
   shutdown  Matikan komputer (butuh root)
 
@@ -539,6 +540,7 @@ case "${1:-}" in
   restart) cmd_restart ;;
   activity|monitor|cek) cmd_activity ;;
   overlay) shift; cmd_overlay "${1:-on}" ;;
+  mousecheck) shift; DISPLAY="${DISPLAY:-$(host_display)}" XAUTHORITY="${XAUTHORITY:-$TARGET_HOME/.Xauthority}" bash "$(command -v uuyc-mousecheck 2>/dev/null || echo "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/uuyc-mousecheck")" "${1:-0.1}" "${2:-200}" ;;
   reboot) shift; cmd_reboot "${1:-}" ;;
   shutdown|poweroff) shift; cmd_shutdown "${1:-}" ;;
   ""|-h|--help|help) usage ;;

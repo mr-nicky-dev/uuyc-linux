@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# uuyc-mousecheck: sample mouse position to debug erratic movement.
+# Usage: uuyc-mousecheck [interval_seconds] [count]
+set -u
+
+INTERVAL="${1:-0.1}"
+COUNT="${2:-200}"
+DISPLAY_NAME="${DISPLAY:-$(/usr/local/bin/uuyc status 2>/dev/null | awk -F': ' '/display host/{print $2}' | awk '{print $1}')}"
+DISPLAY_NAME="${DISPLAY_NAME:-:0}"
+export DISPLAY="$DISPLAY_NAME"
+export XAUTHORITY="${XAUTHORITY:-/home/kali/.Xauthority}"
+
+if ! command -v xdotool >/dev/null 2>&1; then
+  echo "error: xdotool tidak ada. Pasang: sudo apt-get install -y xdotool" >&2
+  exit 1
+fi
+
+echo "mousecheck display=$DISPLAY interval=${INTERVAL}s count=$COUNT"
+echo "time_ms x y dx dy dist"
+prev_x=""; prev_y=""
+i=0
+while [ "$i" -lt "$COUNT" ]; do
+  loc="$(xdotool getmouselocation --shell 2>/dev/null || true)"
+  x="$(printf '%s\n' "$loc" | sed -n 's/^X=//p')"
+  y="$(printf '%s\n' "$loc" | sed -n 's/^Y=//p')"
+  if [ -n "$x" ] && [ -n "$y" ]; then
+    if [ -n "$prev_x" ]; then
+      dx=$((x-prev_x)); dy=$((y-prev_y))
+      dist=$(awk -v dx="$dx" -v dy="$dy" 'BEGIN{printf "%.1f", sqrt(dx*dx+dy*dy)}')
+      printf '%s %s %s %s %s %s\n' "$(date +%s%3N)" "$x" "$y" "$dx" "$dy" "$dist"
+    else
+      printf '%s %s %s 0 0 0.0\n' "$(date +%s%3N)" "$x" "$y"
+    fi
+    prev_x="$x"; prev_y="$y"
+  else
+    echo "$(date +%s%3N) - - - - -" 
+  fi
+  i=$((i+1))
+  sleep "$INTERVAL"
+done
