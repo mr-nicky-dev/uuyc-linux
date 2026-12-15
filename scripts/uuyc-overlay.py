@@ -110,17 +110,17 @@ class Overlay(Gtk.Window):
 
         css = b"""
         window {
-            background-image: linear-gradient(135deg, rgba(255,255,255,0.18), rgba(255,255,255,0.03));
-            background-color: rgba(20, 30, 45, 0.12);
-            border: 1px solid rgba(255,255,255,0.28);
-            border-top-color: rgba(255,255,255,0.55);
-            border-left-color: rgba(255,255,255,0.40);
+            background-image: linear-gradient(135deg, rgba(255,255,255,0.10), rgba(255,255,255,0.02));
+            background-color: rgba(20, 30, 45, 0.06);
+            border: 1px solid rgba(255,255,255,0.22);
+            border-top-color: rgba(255,255,255,0.45);
+            border-left-color: rgba(255,255,255,0.32);
             border-radius: 14px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.10);
         }
         label {
             color: #f3fff9;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.75);
+            text-shadow: 0 1px 4px rgba(0,0,0,0.90);
         }
         """
         provider = Gtk.CssProvider()
