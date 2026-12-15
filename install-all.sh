@@ -179,6 +179,11 @@ if [ -f /etc/xrdp/sesman.ini ]; then
 fi
 
 echo "[7/8] enable services"
+# Allow the target user to reboot/poweroff from UU Remote client actions.
+install -d /etc/polkit-1/rules.d
+sed "s/__TARGET_USER__/$TARGET_USER/g" "$HERE/scripts/49-uuyc-power.rules" \
+  > /etc/polkit-1/rules.d/49-uuyc-power.rules
+chmod 0644 /etc/polkit-1/rules.d/49-uuyc-power.rules
 systemctl daemon-reload
 systemctl reset-failed lightdm >/dev/null 2>&1 || true
 systemctl enable --now lightdm >/dev/null 2>&1 || systemctl restart lightdm

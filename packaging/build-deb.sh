@@ -58,6 +58,8 @@ ln -s ../uuremote-native.service "$D/etc/systemd/user/default.target.wants/uurem
 install_file 0644 "$ROOT/scripts/uu-greeter-on-top.service" /etc/systemd/system/uu-greeter-on-top.service
 # The guard needs a user name; postinst fills the template.
 install_file 0644 "$ROOT/scripts/uu-display-guard.service" /usr/share/uuyc/uu-display-guard.service.tmpl
+# Polkit rule template: allow target user to reboot/poweroff from UU client.
+install_file 0644 "$ROOT/scripts/49-uuyc-power.rules" /usr/share/uuyc/49-uuyc-power.rules.tmpl
 
 install_file 0644 "$ROOT/scripts/50-uu-headless.conf" /etc/lightdm/lightdm.conf.d/50-uu-headless.conf
 install_file 0644 "$ROOT/scripts/logind.conf.d/99-uu-no-idle.conf" /etc/systemd/logind.conf.d/99-uu-no-idle.conf
@@ -144,6 +146,11 @@ if [ -n "$USER_NAME" ]; then
   sed "s/__TARGET_USER__/$USER_NAME/g" /usr/share/uuyc/uu-display-guard.service.tmpl \
     > /etc/systemd/system/uu-display-guard.service 2>/dev/null || true
   chmod 0644 /etc/systemd/system/uu-display-guard.service 2>/dev/null || true
+  if [ -f /usr/share/uuyc/49-uuyc-power.rules.tmpl ]; then
+    sed "s/__TARGET_USER__/$USER_NAME/g" /usr/share/uuyc/49-uuyc-power.rules.tmpl \
+      > /etc/polkit-1/rules.d/49-uuyc-power.rules 2>/dev/null || true
+    chmod 0644 /etc/polkit-1/rules.d/49-uuyc-power.rules 2>/dev/null || true
+  fi
   systemctl daemon-reload >/dev/null 2>&1 || true
   # /run/user must be root:root 0755; otherwise systemd cannot create
   # /run/user/<uid> and the user-unit host never starts.

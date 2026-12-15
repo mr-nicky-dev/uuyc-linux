@@ -1,0 +1,15 @@
+// Allow the UU Remote host user to reboot/power off this machine from the
+// client "restart/shutdown PC" action (uuremote-server calls systemctl).
+polkit.addRule(function(action, subject) {
+    var ids = [
+        "org.freedesktop.login1.reboot",
+        "org.freedesktop.login1.reboot-multiple-sessions",
+        "org.freedesktop.login1.reboot-ignore-inhibit",
+        "org.freedesktop.login1.power-off",
+        "org.freedesktop.login1.power-off-multiple-sessions",
+        "org.freedesktop.login1.power-off-ignore-inhibit"
+    ];
+    if (ids.indexOf(action.id) >= 0 && subject.user == "__TARGET_USER__") {
+        return polkit.Result.YES;
+    }
+});
