@@ -103,12 +103,15 @@ class App(Gtk.Window):
 
     def _apply_css(self):
         css = b"""
-        window { background: #f6f8fb; }
+        window { background: #f6f8fb; color: #1f2d3d; }
+        label { color: #1f2d3d; }
         .title { font-size: 20px; font-weight: 700; color: #1f2d3d; }
         .subtitle { color: #5f6b7a; }
         .card { background: #ffffff; border: 1px solid #d9e1ea; border-radius: 10px; padding: 12px; }
-        .status { padding: 4px 2px; }
+        .status { padding: 4px 2px; color: #1f2d3d; }
+        button { color: #1f2d3d; }
         button.suggested { background: #2d7ff9; color: #ffffff; border-radius: 8px; padding: 6px 10px; }
+        button.suggested label { color: #ffffff; }
         button.suggested:hover { background: #1f6fe0; }
         button.danger { color: #b42318; }
         notebook header tabs tab { padding: 4px 10px; }
