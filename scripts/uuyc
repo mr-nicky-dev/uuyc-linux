@@ -462,13 +462,6 @@ cmd_app() {
   as_user python3 "$g"
 }
 
-need_root() {
-  if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
-    echo "error: perintah ini butuh root. Jalankan: sudo uuyc $1" >&2
-    return 1
-  fi
-}
-
 cmd_reboot() {
   local force="${1:-}"
   if [[ "$force" != "-y" && "$force" != "--force" ]]; then
@@ -476,9 +469,12 @@ cmd_reboot() {
     read -r -p "Restart komputer ini sekarang? [y/N]: " ans || true
     case "${ans:-}" in y|Y|yes|YES) ;; *) echo "Batal."; return 1 ;; esac
   fi
-  need_root "reboot" || return 1
   echo "Merestart sistem..."
-  systemctl reboot
+  if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
+    systemctl reboot
+  else
+    systemctl reboot --no-ask-password 2>/dev/null || sudo systemctl reboot
+  fi
 }
 
 cmd_shutdown() {
@@ -488,9 +484,12 @@ cmd_shutdown() {
     read -r -p "Matikan komputer ini sekarang? [y/N]: " ans || true
     case "${ans:-}" in y|Y|yes|YES) ;; *) echo "Batal."; return 1 ;; esac
   fi
-  need_root "shutdown" || return 1
   echo "Mematikan sistem..."
-  systemctl poweroff
+  if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
+    systemctl poweroff
+  else
+    systemctl poweroff --no-ask-password 2>/dev/null || sudo systemctl poweroff
+  fi
 }
 
 usage() {
@@ -514,8 +513,8 @@ Commands:
   activity  Cek seluruh aktivitas PC (sesi, CPU/RAM, jaringan, UU host)
   overlay   Overlay layar pojok kanan atas (FPS/load): on|off|status
   mousecheck  Cek gerakan mouse (debug loncat/acak): [interval] [count]
-  reboot    Restart komputer (butuh root)
-  shutdown  Matikan komputer (butuh root)
+  reboot    Restart komputer
+  shutdown  Matikan komputer
 
 Contoh:
   uuyc login
