@@ -108,7 +108,7 @@ class Overlay(Gtk.Window):
         self.label = Gtk.Label()
         self.label.set_xalign(0.0)
         self.label.set_justify(Gtk.Justification.LEFT)
-        css_font = b"label { font-family: Monospace; font-size: 10pt; }"
+        css_font = b"label { font-family: Monocraft, Monospace; font-size: 11pt; }"
         provider2 = Gtk.CssProvider()
         provider2.load_from_data(css_font)
         self.label.get_style_context().add_provider(provider2, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
