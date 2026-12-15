@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+import os
+import time
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gtk, Gdk, GLib, Pango
+
+REFRESH_MS = int(os.environ.get("UU_OVERLAY_MS", "1000"))
+
+
+def cpu_percent(prev):
+    try:
+        with open("/proc/stat", "r", encoding="utf-8") as f:
+            parts = f.readline().split()
+    except Exception:
+        return prev, 0.0
+    vals = [float(x) for x in parts[1:8]]
+    idle = vals[3] + (vals[4] if len(vals) > 4 else 0.0)
+    total = sum(vals)
+    if prev is None:
+        return (total, idle), 0.0
+    pt, pi = prev
+    dt = total - pt
+    di = idle - pi
+    if dt <= 0:
+        return (total, idle), 0.0
+    return (total, idle), max(0.0, min(100.0, (1.0 - di / dt) * 100.0))
+
+
+def mem_percent():
+    total = avail = None
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    total = float(line.split()[1])
+                elif line.startswith("MemAvailable:"):
+                    avail = float(line.split()[1])
+                if total and avail is not None:
+                    break
+    except Exception:
+        return 0.0, 0.0, 0.0
+    if not total:
+        return 0.0, 0.0, 0.0
+    used = max(0.0, total - (avail or 0.0))
+    return (used / total) * 100.0, used / 1048576.0, total / 1048576.0
+
+
+def loadavg():
+    try:
+        with open("/proc/loadavg", "r", encoding="utf-8") as f:
+            a, b, c = f.read().split()[:3]
+            return f"{a} {b} {c}"
+    except Exception:
+        return "-"
+
+
+def host_fps():
+    # Parse last "Desktop latest-frame stats" line from user service journal if available.
+    # Format includes window_s=30 window_sent=901 window_skipped=0
+    try:
+        import subprocess, re
+        uid = os.getuid()
+        r = subprocess.run(
+            ["journalctl", "--user", "-u", "uuremote-native.service", "-n", "80", "--no-pager"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=1.5,
+            env={**os.environ, "XDG_RUNTIME_DIR": f"/run/user/{uid}"},
+        )
+        sent = window = skipped = None
+        for line in reversed(r.stdout.splitlines()):
+            m = re.search(r"window_s=(\\d+)\\s+window_sent=(\\d+)\\s+window_skipped=(\\d+)", line)
+            if m:
+                window, sent, skipped = int(m.group(1)), int(m.group(2)), int(m.group(3))
+                break
+        if window and window > 0 and sent is not None:
+            fps = sent / window
+            return f"{fps:4.1f} fps  (drop {skipped})"
+    except Exception:
+        pass
+    return "n/a"
+
+
+class Overlay(Gtk.Window):
+    def __init__(self):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self._fps_cache = "n/a"
+        self._fps_at = 0.0
+        self.set_title("uuyc-overlay")
+        self.set_decorated(False)
+        self.set_keep_above(True)
+        self.set_accept_focus(False)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_type_hint(Gdk.WindowTypeHint.DOCK)
+        self.stick()
+        self.set_resizable(False)
+        self.set_border_width(8)
+
+        self.label = Gtk.Label()
+        self.label.set_xalign(0.0)
+        self.label.set_justify(Gtk.Justification.LEFT)
+        css_font = b"label { font-family: Monospace; font-size: 10pt; }"
+        provider2 = Gtk.CssProvider()
+        provider2.load_from_data(css_font)
+        self.label.get_style_context().add_provider(provider2, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.add(self.label)
+
+        css = b"""
+        window { background-color: rgba(20,20,20,0.72); border-radius: 8px; }
+        label { color: #e8f7e8; }
+        """
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css)
+        screen = Gdk.Screen.get_default()
+        Gtk.StyleContext.add_provider_for_screen(
+            screen, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+
+        self._cpu_prev = None
+        self.connect("realize", self._place)
+        self.connect("destroy", Gtk.main_quit)
+        self.show_all()
+        GLib.timeout_add(REFRESH_MS, self._tick)
+        self._tick()
+
+    def _place(self, _w=None):
+        display = Gdk.Display.get_default()
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        geom = monitor.get_geometry()
+        # place after realization so size is known
+        GLib.idle_add(self._place_now, geom)
+
+    def _place_now(self, geom):
+        w, h = self.get_size()
+        x = geom.x + geom.width - w - 12
+        y = geom.y + 12
+        self.move(max(geom.x, x), max(geom.y, y))
+        return False
+
+    def _tick(self):
+        self._cpu_prev, cpu = cpu_percent(self._cpu_prev)
+        memp, used, total = mem_percent()
+        la = loadavg()
+        now = time.strftime("%H:%M:%S")
+        now_ts = time.time()
+        if now_ts - self._fps_at >= 5.0:
+            self._fps_cache = host_fps()
+            self._fps_at = now_ts
+        fps = self._fps_cache
+        self.label.set_text(
+            f"CPU  {cpu:5.1f}%\n"
+            f"RAM  {memp:5.1f}%  {used:.1f}/{total:.1f}G\n"
+            f"LOAD {la}\n"
+            f"FPS  {fps}\n"
+            f"{now}"
+        )
+        # keep anchored to top-right as size changes
+        self._place()
+        return True
+
+
+def main():
+    Overlay()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

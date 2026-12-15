@@ -389,6 +389,48 @@ cmd_tune() {
   fi
 }
 
+cmd_overlay() {
+  local action="${1:-on}"
+  local o
+  o="$(command -v uuyc-overlay 2>/dev/null || true)"
+  if [[ -z "$o" ]]; then o="$(command -v uuyc-overlay.py 2>/dev/null || true)"; fi
+  if [[ -z "$o" ]]; then
+    local self_dir
+    self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+    if [[ -e "$self_dir/uuyc-overlay.py" ]]; then o="$self_dir/uuyc-overlay.py"
+    elif [[ -e "$self_dir/uuyc-overlay" ]]; then o="$self_dir/uuyc-overlay"
+    fi
+  fi
+  case "$action" in
+    off|stop)
+      pkill -f uuyc-overlay.py >/dev/null 2>&1 || true
+      echo "Overlay dimatikan."
+      ;;
+    on|start|status)
+      if [[ "$action" == "status" ]]; then
+        if pgrep -af uuyc-overlay.py >/dev/null 2>&1; then pgrep -af uuyc-overlay.py; else echo "overlay: mati"; fi
+        return 0
+      fi
+      if pgrep -f uuyc-overlay.py >/dev/null 2>&1; then
+        echo "Overlay sudah jalan."
+        return 0
+      fi
+      if [[ ! -e "$o" ]]; then
+        echo "error: '$o' tidak ada (pasang: sudo ./install-all.sh)" >&2
+        return 1
+      fi
+      local disp
+      disp="$(host_display)"
+      as_user env DISPLAY="$disp" XDG_RUNTIME_DIR="/run/user/$TARGET_UID" python3 "$o" >/tmp/uuyc-overlay.log 2>&1 & disown || true
+      echo "Overlay aktif di $disp (pojok kanan atas)."
+      ;;
+    *)
+      echo "error: pakai 'uuyc overlay on|off|status'" >&2
+      return 1
+      ;;
+  esac
+}
+
 cmd_activity() {
   local a
   a="$(command -v uuyc-activity 2>/dev/null || true)"
@@ -470,6 +512,7 @@ Commands:
   start     Start host (butuh display :0)
   restart   Restart service host
   activity  Cek seluruh aktivitas PC (sesi, CPU/RAM, jaringan, UU host)
+  overlay   Overlay layar pojok kanan atas (FPS/load): on|off|status
   reboot    Restart komputer (butuh root)
   shutdown  Matikan komputer (butuh root)
 
@@ -495,6 +538,7 @@ case "${1:-}" in
   start) start_host ;;
   restart) cmd_restart ;;
   activity|monitor|cek) cmd_activity ;;
+  overlay) shift; cmd_overlay "${1:-on}" ;;
   reboot) shift; cmd_reboot "${1:-}" ;;
   shutdown|poweroff) shift; cmd_shutdown "${1:-}" ;;
   ""|-h|--help|help) usage ;;
