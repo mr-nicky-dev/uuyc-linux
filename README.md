@@ -87,7 +87,7 @@ With no tuning that is about `-b:v 600k -maxrate 800k -preset superfast
 -profile:v baseline`: soft text and blocky motion on a 1364x768 screen.
 
 `uuyc tune on` installs a small `ffmpeg` shim for the host service only. It
-doubles the requested bitrate (cap 2.5 Mbps), uses `-preset veryfast` and
+doubles the requested bitrate (cap 1.6 Mbps), uses `-preset veryfast` and
 H.264 **Main** profile (CABAC). Audio and probe commands pass through.
 
 ```bash
