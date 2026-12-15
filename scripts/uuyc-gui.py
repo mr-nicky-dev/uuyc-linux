@@ -21,7 +21,8 @@ import threading
 import gi
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk, Pango  # noqa: E402
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 TITLE = "uuyc Linux"
 CONFIG = os.path.expanduser("~/.config/uuremote/config.json")
