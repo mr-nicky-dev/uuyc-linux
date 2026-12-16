@@ -1,5 +1,18 @@
 #!/bin/sh
-# LightDM xserver-command wrapper: headless Xvfb on :0 for UU Remote capture.
-# LightDM appends Xorg-style args (vt, -auth, ...); Xvfb rejects them, so we
-# ignore all arguments and start a fixed virtual display.
-exec /usr/bin/Xvfb :0 -screen 0 1364x768x24 -ac -nolisten tcp
+# LightDM xserver-command wrapper: headless Xvfb for UU Remote capture.
+# LightDM passes Xorg-style args (display, -seat, -auth, vt, ...); Xvfb
+# rejects most of them. Extract the requested display number and start a
+# fixed virtual display there.
+set -eu
+
+DISPLAY_NUM=":0"
+for arg in "$@"; do
+  case "$arg" in
+    :[0-9]*)
+      DISPLAY_NUM="$arg"
+      break
+      ;;
+  esac
+done
+
+exec /usr/bin/Xvfb "$DISPLAY_NUM" -screen 0 1364x768x24 -ac -nolisten tcp
