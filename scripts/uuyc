@@ -240,13 +240,12 @@ cmd_status() {
     echo "user systemd: OFFLINE (/run/user/$TARGET_UID/bus tidak ada)"
     warn_user_bus
   fi
-  local hd hd_sock
+  local hd
   hd="$(host_display)"
-  hd_sock="/tmp/.X11-unix/X${hd#:}"
-  if [[ -S "$hd_sock" ]]; then
+  if display_answers "$hd"; then
     echo "display host: $hd (ok)"
   else
-    echo "display host: $hd (tidak ada -> host akan headless)"
+    echo "display host: $hd (tidak merespons -> host mungkin headless)"
   fi
   echo ""
   as_user uuremote-server doctor 2>&1 | sed -n '/-- account and service/,$p' || true
@@ -258,14 +257,34 @@ cmd_status() {
   fi
 }
 
-# Display that the host currently captures (drop-in override, else :0).
+# Read the display from the running host first. The saved display can be stale
+# when the host was started by a desktop session or LightDM chose a nonzero X.
 host_display() {
+  local pid d
+  pid="$(as_user systemctl --user show "$UNIT" -p MainPID --value 2>/dev/null || true)"
+  if [[ "$pid" =~ ^[1-9][0-9]*$ && -r "/proc/$pid/environ" ]]; then
+    d="$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null | sed -n 's/^DISPLAY=//p' | tail -1)"
+    if [[ "$d" =~ ^:[0-9]+([.][0-9]+)?$ ]]; then
+      echo "${d%%.*}"
+      return 0
+    fi
+  fi
   local f="$TARGET_HOME/.config/uuyc/display.env"
-  local d=""
+  d=""
   if [[ -r "$f" ]]; then
     d="$(sed -n 's/^DISPLAY=//p' "$f" | tail -1)"
   fi
   echo "${d:-:0}"
+}
+
+display_answers() {
+  local d="$1"
+  [[ "$d" =~ ^:[0-9]+$ ]] || return 1
+  if command -v xdpyinfo >/dev/null 2>&1; then
+    DISPLAY="$d" xdpyinfo >/dev/null 2>&1
+  else
+    [[ -S "/tmp/.X11-unix/X${d#:}" ]]
+  fi
 }
 
 # Point the host at a display and restart it (token/state stay the same).

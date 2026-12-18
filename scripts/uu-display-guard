@@ -4,8 +4,8 @@
 # Logging out of an xrdp/XFCE session does not always reach LightDM, so
 # display.env can stay at the dead display (:10). The host then fails to
 # capture and a remote client cannot connect. This loop checks every few
-# seconds and moves the host back to the login screen (:0) when the recorded
-# display is no longer answerable.
+# seconds and moves the host back to the login screen when the recorded
+# display is no longer answerable. LightDM may allocate :1 or another display.
 set -u
 
 TARGET_USER="${UU_TARGET_USER:-kali}"
@@ -24,12 +24,31 @@ answers() {
   [ -S "/tmp/.X11-unix/X${d#:}" ]
 }
 
+login_display() {
+  if answers :0; then
+    echo :0
+    return 0
+  fi
+  for s in /tmp/.X11-unix/X*; do
+    [ -S "$s" ] || continue
+    d=":${s##*X}"
+    if answers "$d"; then
+      echo "$d"
+      return 0
+    fi
+  done
+  return 1
+}
+
 while :; do
   d="$(sed -n 's/^DISPLAY=//p' "$FILE" 2>/dev/null | tail -1)"
   d="${d:-:0}"
   if ! answers "$d"; then
-    logger -t uu-display-guard "display $d is gone; moving host to :0"
-    UU_TARGET_USER="$TARGET_USER" /usr/local/bin/uuyc display :0 >/dev/null 2>&1 || true
+    target="$(login_display || true)"
+    if [ -n "$target" ]; then
+      logger -t uu-display-guard "display $d is gone; moving host to $target"
+      UU_TARGET_USER="$TARGET_USER" /usr/local/bin/uuyc display "$target" >/dev/null 2>&1 || true
+    fi
   fi
   sleep 5
 done
