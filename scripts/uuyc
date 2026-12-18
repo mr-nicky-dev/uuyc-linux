@@ -376,7 +376,7 @@ cmd_restart() {
   start_host
 }
 
-# Tuning video: bitrate lebih tinggi + CABAC (profil main) untuk teks tajam.
+# Responsiveness profile: cepat encode, rate lebih rendah, dan adaptasi FPS.
 tune_source() {
   local p
   for p in /usr/local/lib/uuyc/uuremote-native-quality.conf \
@@ -402,7 +402,7 @@ cmd_tune() {
       echo "error: tidak bisa memasang konfigurasi tuning untuk '$TARGET_USER'." >&2
       return 1
     fi
-    echo "Tuning video: ON (bitrate s.d. 2.5 Mbps, preset veryfast, profil main)"
+    echo "Tuning video: ON (Wayland/X11, preset ultrafast, bitrate maks 1.2 Mbps, FPS adaptif)"
   elif [[ "$mode" == "off" ]]; then
     as_user rm -f "$conf"
     echo "Tuning video: OFF (kembali ke setelan bawaan host)"

@@ -14,7 +14,7 @@ the installer downloads the third-party native host from its upstream release.
 
 - Native host **`uu-remote-linux`** (Rust) from
   [VallierDev/uu-remote-linux](https://github.com/VallierDev/uu-remote-linux)
-  v0.2.83.
+  v0.2.85 (installer default; use `UU_REMOTE_VERSION` to override).
 - X11/XFCE desktop capture and experimental Wayland capture (native wlroots or desktop portal, depending on compositor/plugin).
 - Video forced to **H.264 + CPU encoder** (no VAAPI on this VM).
 - **Two-way audio**:
@@ -88,13 +88,14 @@ With no tuning that is about `-b:v 600k -maxrate 800k -preset superfast
 -profile:v baseline`: soft text and blocky motion on a 1364x768 screen.
 
 `uuyc tune on` installs a small `ffmpeg` shim for the host service only. It
-doubles the requested bitrate (cap 1.6 Mbps), uses `-preset veryfast` and
-H.264 **Main** profile (CABAC). Audio and probe commands pass through.
+handles both X11 `x11grab` and Wayland raw-video capture, keeps audio and
+encoder probes unchanged, uses the CPU-light `ultrafast` preset, and caps the
+video rate at 1.2 Mbps. The host also enables adaptive FPS on congested links.
 
 ```bash
 sudo uuyc tune on       # apply and restart the host
 sudo uuyc tune status   # show state + last video command
-sudo uuyc tune off      # back to the default pipeline
+sudo uuyc tune off      # remove the FFmpeg shim
 ```
 
 If the link is slow, the client still controls the target bitrate: pick a
@@ -105,12 +106,12 @@ lower quality there, or run `uuyc tune off`.
 ```
 install-uuremote-native.sh        # native host installer
 scripts/
-  uuremote-native.service         # waits for :0, never gives up, h264/cpu
+  uuremote-native.service         # waits for X11/Wayland, never gives up
   uuremote-native-microphone.conf # systemd drop-in: UU_MICROPHONE=1 UU_AUDIO=1
-  uuremote-native-tune.conf       # systemd drop-in: h264/cpu, 2 s GOP
+  uuremote-native-tune.conf       # systemd drop-in: h264/cpu, adaptive FPS
   uuremote-native-quality.conf    # drop-in: ffmpeg shim di PATH (video quality)
   uu-session-defaults             # autostart: matikan lock/blank/power saving
-  uuyc-ffmpeg                     # shim: bitrate cap naik, preset veryfast, profil main
+  uuyc-ffmpeg                     # shim: X11/Wayland, ultrafast, capped bitrate
   uuremote-native-autostart.desktop # restart host at every login
   uu-no-compositing.desktop       # autostart: compositing off at login
   xfce-no-compositing.sh          # disable xfwm4 compositing (helps latency)

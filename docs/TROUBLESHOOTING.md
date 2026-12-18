@@ -66,32 +66,30 @@ Then reconnect (takes effect on the next connection).
 - Check the encoder arguments the host really used:
   `grep video: ~/.cache/uuyc/ffmpeg.log | tail -1`. Values around
   `-b:v 600k -maxrate 800k -profile:v baseline` are the stock, soft result.
-  `sudo uuyc tune on` raises them (factor 2, cap 2.5 Mbps, `veryfast`,
-  profile `main`) and restarts the host. `sudo uuyc tune off` reverts.
+  `sudo uuyc tune on` enables a low-load profile (factor 1.5, cap 1.2 Mbps,
+  `ultrafast`, baseline) for X11 and Wayland raw-video capture, then restarts
+  the host. It also enables adaptive FPS for congestion. `sudo uuyc tune off`
+  removes the shim and adaptive FPS setting.
   Only the shim in `/usr/local/lib/uuyc` changes; the user's own `ffmpeg`
   is untouched.
 - If the shim is on and the link is slow, lower the quality in the client or
   edit `~/.config/systemd/user/uuremote-native.service.d/quality.conf`
-  (`UUYC_VIDEO_FACTOR`, `UUYC_VIDEO_MAX_KBPS`) and restart the user unit.
+  (`UUYC_VIDEO_FACTOR`, `UUYC_VIDEO_MAX_KBPS`, `UUYC_VIDEO_PRESET`) and restart
+  the user unit.
 - The packaged unit starts the host **without DISPLAY**, which can also cause
   slow/black video. Check `systemctl --user cat uuremote-native.service`
   contains `Environment=DISPLAY=:0`; re-run the installer if it does not.
 
-### Few-second stall after the screen was idle
+### Stutter or freezes on a congested link
 
-A long keyframe interval makes the client wait for the next keyframe. The
-installed drop-in sets 2 s:
+Check `uuyc status` for packet loss and RTT. Adaptive FPS is enabled by the
+installed drop-in; the host reduces capture FPS when congestion persists.
+CPU H.264 uses the encoder's 0.5 s GOP default so a lost prediction chain can
+recover sooner. This may use a little more bandwidth than the previous 2 s
+setting.
 
-```ini
-# ~/.config/systemd/user/uuremote-native.service.d/tune.conf
-[Service]
-Environment=UU_VIDEO_CODEC=h264
-Environment=UU_VIDEO_ENCODER=cpu
-Environment=UU_VIDEO_GOP_SECONDS=2
-```
-
-Then `systemctl --user restart uuremote-native.service`. Lower values (1) cost
-more CPU and bandwidth.
+If RTT stays high without packet loss, the delay is likely in the network
+route. Lower the selected quality in the client to reduce relay congestion.
 
 ## No system audio on the client
 

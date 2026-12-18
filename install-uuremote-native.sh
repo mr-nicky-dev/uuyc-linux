@@ -3,7 +3,7 @@
 # Tested on Kali Rolling (X11/XFCE over xrdp). Run with sudo.
 set -euo pipefail
 
-VER="${UU_REMOTE_VERSION:-0.2.83}"
+VER="${UU_REMOTE_VERSION:-0.2.85}"
 TARGET_USER="${SUDO_USER:-${UU_TARGET_USER:-kali}}"
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 TARGET_UID="$(id -u "$TARGET_USER")"
@@ -46,7 +46,7 @@ if [[ ! -d "$HERE/scripts" ]]; then
   echo "[4/6] unit + drop-ins sudah dipasang paket uuyc-linux (dilewati)"
   SKIP_UNITS=1
 else
-echo "[4/6] unit + drop-ins (audio, h264/cpu, 2s GOP)"
+echo "[4/6] unit + drop-ins (audio, h264/cpu, adaptive FPS)"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
@@ -58,7 +58,7 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
   "$HERE/scripts/uuremote-native-tune.conf" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/tune.conf"
-# Video quality: ffmpeg shim (bitrate cap up, CABAC/main profile).
+# Low-load video: ffmpeg shim (X11 + Wayland, adaptive rate cap).
 install -d -o root -g root /usr/local/lib/uuyc
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-ffmpeg" /usr/local/lib/uuyc/ffmpeg
 install -o root -g root -m 0644 "$HERE/scripts/uuremote-native-quality.conf" \

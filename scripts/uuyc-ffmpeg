@@ -2,20 +2,20 @@
 # uuyc-ffmpeg: ffmpeg shim for the UU host.
 #
 # Why: uuremote-server builds a fixed libx264 command from the viewer's
-# quality request. In practice it starts at -b:v 600k -maxrate 800k with
-# -preset superfast and -profile:v baseline. On a 1364x768 desktop that is
-# soft text and blocky motion. This shim keeps the same pipeline but raises
-# the bitrate cap and lets x264 use CABAC (main profile).
+# quality request. The default command uses software x264, which can load a
+# small VM when the desktop is moving. This shim keeps the same pipeline but
+# favors faster encoding and caps the rate to avoid overloading weak links.
 #
-# Only the x11grab/video pipeline is changed. Audio (libopus) and probe
-# commands pass through untouched.
+# Only real desktop video capture commands are changed (X11 x11grab and
+# Wayland/portal/KMS rawvideo from pipe:0). Audio and capability probes pass
+# through untouched.
 #
 # Knobs (all optional):
-#   UUYC_VIDEO_FACTOR     multiply the requested kbps (default 2)
-#   UUYC_VIDEO_MAX_KBPS   hard cap in kbps (default 2500)
-#   UUYC_VIDEO_MIN_KBPS   floor in kbps (default 400)
-#   UUYC_VIDEO_PRESET     x264 preset (default veryfast)
-#   UUYC_VIDEO_PROFILE    h264 profile (default main; "baseline" disables CABAC)
+#   UUYC_VIDEO_FACTOR     multiply the requested kbps (default 1.5)
+#   UUYC_VIDEO_MAX_KBPS   hard cap in kbps (default 1200)
+#   UUYC_VIDEO_MIN_KBPS   floor in kbps (default 300)
+#   UUYC_VIDEO_PRESET     x264 preset (default ultrafast)
+#   UUYC_VIDEO_PROFILE    h264 profile (default baseline)
 #   UUYC_FFMPEG_REAL      real ffmpeg binary (default /usr/bin/ffmpeg)
 
 set -u
@@ -25,11 +25,11 @@ REAL="${UUYC_FFMPEG_REAL:-/usr/bin/ffmpeg}"
 [ -x "$REAL" ] || REAL=/usr/bin/ffmpeg
 [ -x "$REAL" ] || REAL=/usr/local/bin/ffmpeg
 
-FACTOR="${UUYC_VIDEO_FACTOR:-2}"
-MAXK="${UUYC_VIDEO_MAX_KBPS:-1600}"
-MINK="${UUYC_VIDEO_MIN_KBPS:-400}"
-PRESET="${UUYC_VIDEO_PRESET:-veryfast}"
-PROFILE="${UUYC_VIDEO_PROFILE:-main}"
+FACTOR="${UUYC_VIDEO_FACTOR:-1.5}"
+MAXK="${UUYC_VIDEO_MAX_KBPS:-1200}"
+MINK="${UUYC_VIDEO_MIN_KBPS:-300}"
+PRESET="${UUYC_VIDEO_PRESET:-ultrafast}"
+PROFILE="${UUYC_VIDEO_PROFILE:-baseline}"
 
 log() {
   local d base
@@ -43,11 +43,14 @@ log() {
 # Only the real desktop capture. Probes (lavfi color bars, hevc capability
 # checks) keep their own arguments.
 is_video() {
-  local a
+  local a previous="" input_format="" input=""
   for a in "$@"; do
     [ "$a" = "x11grab" ] && return 0
+    if [ "$previous" = "-f" ]; then input_format="$a"; fi
+    if [ "$previous" = "-i" ]; then input="$a"; fi
+    previous="$a"
   done
-  return 1
+  [[ "$input_format" == rawvideo && "$input" == pipe:0 ]]
 }
 
 # Multiply a "-b:v 600k" style value by FACTOR, clamped.

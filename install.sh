@@ -41,7 +41,7 @@ cd "$DIR"
 
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   if command -v sudo >/dev/null 2>&1; then
-    exec sudo env UU_REMOTE_VERSION="${UU_REMOTE_VERSION:-0.2.83}" UU_TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-kali}}" bash ./install-all.sh "$@"
+    exec sudo env UU_REMOTE_VERSION="${UU_REMOTE_VERSION:-0.2.85}" UU_TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-kali}}" bash ./install-all.sh "$@"
   else
     echo "error: run as root (or install sudo)" >&2
     exit 1

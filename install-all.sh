@@ -3,7 +3,7 @@
 # Run: sudo ./install-all.sh
 set -euo pipefail
 
-VER="${UU_REMOTE_VERSION:-0.2.83}"
+VER="${UU_REMOTE_VERSION:-0.2.85}"
 TARGET_USER="${SUDO_USER:-${UU_TARGET_USER:-kali}}"
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 TARGET_UID="$(id -u "$TARGET_USER")"

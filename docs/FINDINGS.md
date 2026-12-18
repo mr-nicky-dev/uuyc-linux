@@ -90,10 +90,14 @@ sink. No `/dev/dri/renderD128`, no `/dev/snd` hardware devices.
 
 ### Video tuning
 
-- `UU_VIDEO_GOP_SECONDS` sets the FFmpeg `keyint`. 2 s reduces the stall after
-  idle or loss (a long GOP waits for the next keyframe).
+- The old service forced `UU_VIDEO_GOP_SECONDS=2`. CPU/FFmpeg now uses the
+  upstream 0.5 s default to recover sooner after packet loss; no override is
+  installed.
 - `UU_VIDEO_CODEC` / `UU_VIDEO_ENCODER` are read at start, so they belong in
   the unit/drop-in as well as `host_settings.json`.
+- `UU_VIDEO_FPS_ADAPT=1` enables the upstream congestion governor. When loss
+  persists after bitrate has fallen to 800 kbps, it steps capture FPS down and
+  raises it again after the link recovers.
 - Compositing off is now installed as an XFCE autostart entry
   (`uu-no-compositing.desktop`); the old script was never wired in.
 
@@ -239,15 +243,15 @@ Not enabled by default.
   binary reads from the environment. There is no bitrate/preset/profile
   setting. `strings` shows the command is built from constants plus the
   viewer request.
-- Fix without patching the binary: the host looks up `ffmpeg` in `PATH`. A
-  drop-in (`quality.conf`) puts `/usr/local/lib/uuyc` first, and
-  `/usr/local/lib/uuyc/ffmpeg` is a shim (`scripts/uuyc-ffmpeg`) that only
-  rewrites the desktop pipeline: `-preset veryfast`, `-profile:v main`,
-  bitrate x2 (cap 2500k). Audio (`libopus`) and capability probes pass
-  through unchanged.
+- The initial shim only recognized `x11grab`, so it had no effect on the
+  Hyprland Wayland pipeline (`-f rawvideo -i pipe:0`). The updated shim handles
+  both desktop inputs, uses `ultrafast`/H.264 baseline, scales the requested
+  video rate by 1.5 up to 1.2 Mbps, and leaves audio and capability probes
+  unchanged. This trades some fine detail for lower CPU load and less pressure
+  on a weak network.
 - Verified: the shim is used by the service (`~/.cache/uuyc/ffmpeg.log`),
-  and a manual run of the same pipeline produced a valid H.264 Main stream
-  (`ffprobe`: `codec_name=h264 profile=Main 1364x768`). Not verified: the
-  UU client's own playback with this stream.
+  and a manual run of the X11 pipeline produced a valid H.264 Main stream
+  (`ffprobe`: `codec_name=h264 profile=Main 1364x768`). The updated Wayland
+  matcher/profile has not been measured on the live VM yet.
 - Revert at any time: `sudo uuyc tune off` (removes the drop-in, restarts
   the host).
