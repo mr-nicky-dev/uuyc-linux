@@ -3,7 +3,8 @@
 # uuyc Linux
 
 Notes, installers, and fixes for running **UU远程 (NetEase UU Remote)** as a
-*host* on Linux — tested on **Kali Rolling + XFCE over xrdp (X11)**.
+*host* on Linux — tested on **Kali Rolling + XFCE (X11)** and **Arch Linux +
+Hyprland (Wayland)**.
 The project name is **uuyc Linux**; the upstream protocol is UU Remote.
 
 Not affiliated with NetEase. No proprietary binaries are included in this repo;
@@ -14,7 +15,7 @@ the installer downloads the third-party native host from its upstream release.
 - Native host **`uu-remote-linux`** (Rust) from
   [VallierDev/uu-remote-linux](https://github.com/VallierDev/uu-remote-linux)
   v0.2.83.
-- X11/XFCE desktop capture, client controls the Linux desktop.
+- X11/XFCE desktop capture and experimental Wayland capture (native wlroots or desktop portal, depending on compositor/plugin).
 - Video forced to **H.264 + CPU encoder** (no VAAPI on this VM).
 - **Two-way audio**:
   - host system audio -> client (Opus 48k stereo),
@@ -167,3 +168,19 @@ sudo ./scripts/install-login-greeter.sh
   manager, jendela itu bisa menutupi layar login. Service `uu-greeter-on-top`
   menaikkan greeter kembali tiap 2 detik. Cek: `systemctl status uu-greeter-on-top`.
 - Catatan: audio/mic/terminal milik akun yang menjalankan host (`kali`). Xvfb memakai `-ac` (akses X lokal; OK untuk VM single-tenant).
+
+### Hyprland di Arch Linux
+
+Setelah memasang project, aktifkan sesi Hyprland anime di tty2 untuk pengguna desktop:
+
+```sh
+sudo uuyc-enable-hyprland NAMA_USER
+```
+
+Installer utama juga bisa mengaktifkannya sekaligus. Tentukan pengguna Arch karena nama default installer adalah `kali`:
+
+```sh
+sudo UU_TARGET_USER=NAMA_USER UU_ENABLE_HYPRLAND=1 ./install-all.sh
+```
+
+`uu-host-run` sekarang menunggu sesi grafis, lalu memilih Wayland bila tersedia dan X11 sebagai fallback. Hyprland memakai capture native; GNOME/Plasma memakai desktop portal; compositor lain mencoba backend Wayland native. Dukungan portal bergantung pada plugin portal dalam paket host dan persetujuan screen sharing desktop. `uuyc status` menampilkan backend aktif. Tema Sakura mencakup wallpaper yang berganti otomatis, notifikasi, Waybar, Wofi, Kitty, menu daya, dan Hyprlock. Konfigurasi memakai `hyprland.lua`. Pintasan: `Super+Enter` terminal, `Super+D` launcher, `Super+Q` tutup jendela, `Super+E` Thunar, `Super+B` Chromium, `Super+Shift+Q` menu daya, `Super+L` kunci layar.

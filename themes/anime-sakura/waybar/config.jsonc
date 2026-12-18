@@ -1,0 +1,27 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 36,
+  "spacing": 8,
+  "margin-top": 8,
+  "margin-left": 12,
+  "margin-right": 12,
+  "modules-left": ["custom/flower", "hyprland/workspaces", "hyprland/window"],
+  "modules-center": ["clock"],
+  "modules-right": ["network", "pulseaudio", "cpu", "memory", "tray", "custom/power"],
+  "custom/flower": {"format": "✿", "tooltip": false},
+  "custom/power": {"format": "⏻", "tooltip": "Sakura power menu", "on-click": "uuyc-anime-power-menu"},
+  "hyprland/workspaces": {
+    "format": "{name}",
+    "on-click": "activate",
+    "all-outputs": true,
+    "persistent-workspaces": {"1": [], "2": [], "3": [], "4": [], "5": []}
+  },
+  "hyprland/window": {"format": "{title}", "max-length": 45, "rewrite": {".*Firefox.*": "🌸  {title}"}},
+  "clock": {"format": "  {:%a %d %b  ·  %H:%M}", "tooltip-format": "{:%A, %d %B %Y}"},
+  "network": {"format-wifi": "  {essid}", "format-ethernet": "󰈀  Connected", "format-disconnected": "󰖪  Offline", "tooltip-format": "{ifname}: {ipaddr}"},
+  "pulseaudio": {"format": "{icon}  {volume}%", "format-muted": "󰝟  muted", "format-icons": {"default": ["", "", ""]}, "on-click": "pavucontrol"},
+  "cpu": {"format": "󰍛  {usage}%", "tooltip": false},
+  "memory": {"format": "󰘚  {}%", "tooltip-format": "RAM usage"},
+  "tray": {"spacing": 8}
+}

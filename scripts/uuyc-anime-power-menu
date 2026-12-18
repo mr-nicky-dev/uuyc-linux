@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+options=$'🌸  Lock screen\n🖥️  Restart desktop\n🔄  Reboot system\n⏻  Shut down'
+choice="$(printf '%s\n' "$options" | wofi --dmenu --prompt 'Sakura menu' --width 360 --height 280)"
+case "$choice" in
+  *"Lock screen"*) exec hyprlock ;;
+  *"Restart desktop"*) exec loginctl terminate-session "${XDG_SESSION_ID:?}" ;;
+  *"Reboot system"*) exec loginctl reboot ;;
+  *"Shut down"*) exec loginctl poweroff ;;
+esac

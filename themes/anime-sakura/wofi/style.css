@@ -1,0 +1,19 @@
+window {
+  background-color: rgba(18, 20, 39, 0.96);
+  border: 2px solid #ff83b9;
+  border-radius: 15px;
+  color: #f7eaf2;
+  font-family: "Adwaita Sans", sans-serif;
+}
+#input {
+  margin: 12px;
+  padding: 10px 14px;
+  border: 1px solid #755070;
+  border-radius: 10px;
+  color: #fff1f7;
+  background-color: #24243f;
+}
+#outer-box { padding: 8px; }
+#entry { padding: 9px 12px; border-radius: 9px; }
+#entry:selected { background: linear-gradient(90deg, #ff86bb, #9c8cff); color: #17172b; }
+#text { margin-left: 8px; }

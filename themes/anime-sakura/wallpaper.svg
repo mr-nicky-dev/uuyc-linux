@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#10142d"/><stop offset=".52" stop-color="#4d315e"/><stop offset="1" stop-color="#f17da9"/></linearGradient>
+ <linearGradient id="coat" x2="1" y2="1"><stop stop-color="#202b49"/><stop offset="1" stop-color="#11182f"/></linearGradient>
+ <radialGradient id="moon"><stop stop-color="#fff4dc"/><stop offset=".72" stop-color="#ffd6e7"/><stop offset="1" stop-color="#ff9fca" stop-opacity="0"/></radialGradient>
+ <linearGradient id="neon" x2="0" y2="1"><stop stop-color="#f989c2"/><stop offset="1" stop-color="#75e8ee"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="16"/></filter>
+</defs>
+<rect width="1280" height="800" fill="url(#sky)"/>
+<circle cx="997" cy="192" r="145" fill="#ff91c5" opacity=".25" filter="url(#glow)"/>
+<circle cx="997" cy="192" r="96" fill="url(#moon)"/>
+<g fill="#fff0f5" opacity=".75"><circle cx="112" cy="102" r="2"/><circle cx="238" cy="178" r="2"/><circle cx="388" cy="82" r="1.5"/><circle cx="545" cy="150" r="2"/><circle cx="728" cy="70" r="1.5"/><circle cx="842" cy="254" r="2"/><circle cx="1150" cy="94" r="2"/><circle cx="1080" cy="318" r="1.5"/><circle cx="150" cy="310" r="1.5"/><circle cx="677" cy="232" r="1.5"/></g>
+<!-- distant hills and city -->
+<path d="M0 436 Q180 350 360 410T710 391T1280 378V800H0Z" fill="#312949" opacity=".8"/>
+<g fill="#24233f">
+ <path d="M0 490h150v-100h30v-34h36v34h22v110h80v-120h25v-80h42v80h30v142h88v-90h24v-66h36v66h30v100h110V420h32v-50h38v50h28v132h78v-96h30v-86h47v86h27v114h84v-136h30v-46h42v46h36v168h95v-116h31v-68h46v68h35v116h114V800H0Z"/>
+</g>
+<g fill="#ffafd1" opacity=".55">
+ <path d="M54 475h14v30H54zm40-15h12v20H94zm103 34h12v24h-12zm154-60h14v24h-14zm88 54h12v22h-12zm133-36h15v28h-15zm173 36h12v22h-12zm118-70h12v22h-12zm172 25h14v26h-14zm148-5h12v28h-12zm-103 70h15v21h-15z"/>
+</g>
+<!-- glowing street -->
+<path d="M0 610 Q260 570 520 620T940 608T1280 590V800H0Z" fill="#171a32"/>
+<path d="M430 800L690 590h100L622 800Z" fill="#38304d" opacity=".7"/>
+<path d="M0 670h1280" stroke="#fa8dba" stroke-opacity=".22" stroke-width="3"/>
+<g fill="none" stroke="url(#neon)" stroke-width="5" opacity=".8"><path d="M105 570v-85h105v85"/><path d="M230 574v-116h54v116"/><path d="M1070 548v-120h72v120"/><path d="M1160 550v-83h65v83"/></g>
+<g fill="#ff9bc8" opacity=".85"><rect x="124" y="510" width="67" height="18" rx="5"/><rect x="1077" y="446" width="58" height="18" rx="4"/><rect x="1167" y="480" width="51" height="15" rx="4"/></g>
+<!-- sakura branch -->
+<g fill="none" stroke="#291d3c" stroke-width="13" stroke-linecap="round"><path d="M0 120Q145 157 235 262t152 74"/><path d="M150 174Q182 113 225 77"/><path d="M230 259Q304 217 365 204"/></g>
+<g fill="#ffb6d0" opacity=".9"><circle cx="190" cy="114" r="17"/><circle cx="215" cy="94" r="18"/><circle cx="239" cy="111" r="16"/><circle cx="220" cy="136" r="18"/><circle cx="326" cy="217" r="16"/><circle cx="350" cy="199" r="17"/><circle cx="373" cy="220" r="16"/><circle cx="351" cy="242" r="18"/><circle cx="123" cy="166" r="17"/><circle cx="145" cy="145" r="18"/><circle cx="163" cy="169" r="16"/></g>
+<g fill="#fff0f5"><circle cx="215" cy="94" r="4"/><circle cx="350" cy="199" r="4"/><circle cx="145" cy="145" r="4"/></g>
+<!-- original anime character, back view with headphones -->
+<ellipse cx="759" cy="793" rx="204" ry="36" fill="#0d1427" opacity=".65"/>
+<path d="M628 800q14-154 49-202 37-44 84-49 75-7 116 48 40 63 53 203z" fill="url(#coat)"/>
+<path d="M684 604q39-71 104-72 68 0 100 77l-29 58q-37-39-75-41-44 1-80 40z" fill="#263453"/>
+<path d="M699 485q-8-130 51-174 58-45 116-2 58 43 52 160-3 106-83 139-82-7-121-123z" fill="#171b32"/>
+<path d="M699 471q-20-147 50-188 84-52 158 15 29 28 34 90-36-38-80-37-53 0-90 45-33 39-72 75z" fill="#11172c"/>
+<path d="M719 384q-40-48-32-105 18 41 55 54m107-43q48-27 70-78 9 56-12 103" fill="#171b32"/>
+<path d="M691 444q-17 8-17 39 0 34 25 39m230-85q20 7 20 38 0 33-25 39" fill="none" stroke="#f4a1c6" stroke-width="15"/>
+<path d="M692 460q-13 15-8 43m252-43q13 15 8 43" fill="none" stroke="#7ce7ed" stroke-width="5"/>
+<path d="M710 525q79 46 167 0" fill="none" stroke="#f088b9" stroke-opacity=".5" stroke-width="3"/>
+<path d="M747 623l26 30 25-30 26 30 25-30" fill="none" stroke="#8deaf0" stroke-opacity=".75" stroke-width="4"/>
+<!-- drifting petals -->
+<g fill="#ffc3d9" opacity=".9"><path d="M497 294q17-14 27 1-10 16-27-1z" transform="rotate(22 510 294)"/><path d="M554 402q16-12 25 2-11 14-25-2z"/><path d="M433 540q17-13 26 2-10 15-26-2z"/><path d="M1043 362q17-13 26 2-10 15-26-2z"/><path d="M942 294q15-12 24 1-9 14-24-1z"/><path d="M386 347q14-11 22 2-9 13-22-2z"/></g>
+</svg>

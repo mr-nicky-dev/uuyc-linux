@@ -25,6 +25,10 @@ for req in \
   "$HERE/scripts/uuremote-native-quality.conf" \
   "$HERE/scripts/99-uuyc-uinput.rules" \
   "$HERE/scripts/uu-host-run" \
+  "$HERE/scripts/uuyc-enable-hyprland" \
+  "$HERE/scripts/uuyc-anime-power-menu" \
+  "$HERE/themes/anime-sakura/wallpaper.svg" \
+  "$HERE/themes/anime-sakura/hypr/hyprland.lua" \
   "$HERE/scripts/uu-display-guard" \
   "$HERE/scripts/uu-wait-x11"; do
   if [[ ! -f "$req" ]]; then
@@ -33,17 +37,16 @@ for req in \
   fi
 done
 
-case "$(dpkg --print-architecture)" in
-  amd64) DEB_ARCH=amd64 ;;
-  arm64) DEB_ARCH=arm64 ;;
-  *) echo "error: unsupported architecture $(dpkg --print-architecture)" >&2; exit 1 ;;
+case "$(uname -m)" in
+  x86_64) DEB_ARCH=amd64 ;;
+  aarch64) DEB_ARCH=arm64 ;;
+  *) echo "error: unsupported architecture $(uname -m)" >&2; exit 1 ;;
 esac
 
 echo "[1/8] dependencies"
-apt-get install -y \
-  libopus0 pulseaudio-utils ca-certificates curl ffmpeg \
-  lightdm lightdm-gtk-greeter xvfb x11-utils accountsservice \
-  xdotool imagemagick >/dev/null
+pacman -Syu --noconfirm --needed opus pipewire pipewire-pulse wireplumber ca-certificates curl ffmpeg \
+  lightdm lightdm-gtk-greeter xorg-server-xvfb xorg-xset xorg-xrandr xorg-xprop xorg-xdpyinfo \
+  accountsservice xdotool imagemagick python python-gobject gtk3
 
 echo "[2/8] download uu-remote-linux v$VER"
 REL="https://github.com/VallierDev/uu-remote-linux/releases/download/v${VER}"
@@ -55,7 +58,18 @@ curl -fsSL -o "$TMP/$DEB.sha256" "$REL/$DEB.sha256"
 ( cd "$TMP" && sha256sum -c "$DEB.sha256" )
 
 echo "[3/8] install package"
-apt-get install -y "$TMP/$DEB" >/dev/null
+mkdir -p "$TMP/unpacked/payload"
+(
+  cd "$TMP/unpacked"
+  ar x "$TMP/$DEB"
+  # Extract into staging first: the package's ./ entry has mode 0700 and
+  # must not be allowed to change the host root directory permissions.
+  tar --zstd --no-same-permissions -xf data.tar.zst -C payload
+  for item in payload/* payload/.[!.]* payload/..?*; do
+    [[ -e "$item" || -L "$item" ]] || continue
+    cp -a "$item" /
+  done
+)
 
 echo "[3b/8] branding: uuyc Linux icon, launcher, window title"
 install -d /usr/share/applications
@@ -172,6 +186,11 @@ done
 install -o root -g root -m 0755 "$HERE/scripts/uu-follow-display" /usr/local/bin/uu-follow-display
 install -o root -g root -m 0755 "$HERE/scripts/uu-host-display-reset" /usr/local/bin/uu-host-display-reset
 install -o root -g root -m 0755 "$HERE/scripts/uu-host-run" /usr/local/bin/uu-host-run
+install -o root -g root -m 0755 "$HERE/scripts/uuyc-enable-hyprland" /usr/local/bin/uuyc-enable-hyprland
+install -d -o root -g root /usr/share/uuyc/scripts
+install -o root -g root -m 0755 "$HERE/scripts/uuyc-anime-power-menu" /usr/share/uuyc/scripts/uuyc-anime-power-menu
+install -d -o root -g root /usr/share/uuyc/themes/anime-sakura
+cp -a "$HERE/themes/anime-sakura/." /usr/share/uuyc/themes/anime-sakura/
 install -o root -g root -m 0755 "$HERE/scripts/uu-display-guard" /usr/local/bin/uu-display-guard
 sed "s/__TARGET_USER__/$TARGET_USER/g" "$HERE/scripts/uu-display-guard.service" \
   > /etc/systemd/system/uu-display-guard.service
@@ -292,6 +311,9 @@ if [[ "$CUR_HOST" == "kali" || "$CUR_HOST" == "localhost" || -z "$CUR_HOST" ]]; 
 fi
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-codec h264 >/dev/null 2>&1 || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-encoder cpu >/dev/null 2>&1 || true
+if [[ "${UU_ENABLE_HYPRLAND:-0}" == 1 ]]; then
+  /usr/local/bin/uuyc-enable-hyprland "$TARGET_USER"
+fi
 # apply no-blank to current display if present
 if [ -S /tmp/.X11-unix/X0 ]; then
   runuser -u "$TARGET_USER" -- env DISPLAY=:0 xset s off s noblank -dpms >/dev/null 2>&1 || true

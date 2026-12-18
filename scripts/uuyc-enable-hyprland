@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Enable a persistent Hyprland seat on tty2 and let UU capture it directly.
+set -euo pipefail
+
+if [[ $EUID -ne 0 ]]; then
+  echo "error: run as root (sudo uuyc-enable-hyprland USER)" >&2
+  exit 1
+fi
+TARGET_USER="${1:-${SUDO_USER:-}}"
+if [[ -z "$TARGET_USER" || "$TARGET_USER" == root ]]; then
+  echo "error: specify the desktop user" >&2
+  exit 1
+fi
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+TARGET_UID="$(id -u "$TARGET_USER")"
+[[ -n "$TARGET_HOME" ]] || { echo "error: user not found: $TARGET_USER" >&2; exit 1; }
+command -v pacman >/dev/null || { echo "error: this helper requires Arch Linux" >&2; exit 1; }
+THEME_DIR="/usr/share/uuyc/themes/anime-sakura"
+install -o root -g root -m 0755 /usr/share/uuyc/scripts/uuyc-anime-power-menu /usr/local/bin/uuyc-anime-power-menu 2>/dev/null || true
+
+pacman -S --noconfirm --needed hyprland waybar wofi kitty xorg-xwayland \
+  xdg-desktop-portal xdg-desktop-portal-hyprland grim wl-clipboard \
+  imagemagick ttf-jetbrains-mono-nerd pavucontrol mako thunar
+
+install -d -o root -g root -m 0755 /etc/systemd/system/getty@tty2.service.d
+cat > /etc/systemd/system/getty@tty2.service.d/uuyc-hyprland.conf <<UNIT
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin $TARGET_USER --noclear %I linux
+UNIT
+
+if [[ -d "$THEME_DIR" && ! -e "$TARGET_HOME/.config/hypr/.uuyc-anime-theme-v3" ]]; then
+  install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 \
+    "$TARGET_HOME/.config/hypr" "$TARGET_HOME/.config/waybar" \
+    "$TARGET_HOME/.config/wofi" "$TARGET_HOME/.config/kitty" \
+    "$TARGET_HOME/.config/gtk-3.0" "$TARGET_HOME/.config/gtk-4.0" \
+    "$TARGET_HOME/.config/mako" "$TARGET_HOME/.config/hypr/wallpapers" \
+    "$TARGET_HOME/Pictures/Screenshots"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/hypr/hyprland.lua" "$TARGET_HOME/.config/hypr/hyprland.lua"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/hypr/hyprpaper.conf" "$TARGET_HOME/.config/hypr/hyprpaper.conf"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/hypr/hyprlock.conf" "$TARGET_HOME/.config/hypr/hyprlock.conf"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/hypr/hypridle.conf" "$TARGET_HOME/.config/hypr/hypridle.conf"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/waybar/config.jsonc" "$TARGET_HOME/.config/waybar/config.jsonc"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/waybar/style.css" "$TARGET_HOME/.config/waybar/style.css"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/wofi/style.css" "$TARGET_HOME/.config/wofi/style.css"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/kitty/kitty.conf" "$TARGET_HOME/.config/kitty/kitty.conf"
+  sed "s#@HOME@#$TARGET_HOME#g" "$THEME_DIR/hypr/hyprpaper.conf" > "$TARGET_HOME/.config/hypr/hyprpaper.conf"
+  sed -i "s#@HOME@#$TARGET_HOME#g" "$TARGET_HOME/.config/hypr/hyprlock.conf"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$THEME_DIR/wallpaper.svg" "$TARGET_HOME/.config/hypr/anime-sakura.svg"
+  magick "$TARGET_HOME/.config/hypr/anime-sakura.svg" -resize 1280x800! "$TARGET_HOME/.config/hypr/anime-sakura.png"
+  cp "$TARGET_HOME/.config/hypr/anime-sakura.png" "$TARGET_HOME/.config/hypr/wallpapers/01-sakura-dusk.png"
+  magick "$TARGET_HOME/.config/hypr/anime-sakura.png" -modulate 100,90,145 "$TARGET_HOME/.config/hypr/wallpapers/02-midnight-lilac.png"
+  magick "$TARGET_HOME/.config/hypr/anime-sakura.png" -modulate 100,88,205 "$TARGET_HOME/.config/hypr/wallpapers/03-neon-aqua.png"
+  install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+    "$THEME_DIR/mako/config" "$TARGET_HOME/.config/mako/config"
+  chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.config/hypr/wallpapers" \
+    "$TARGET_HOME/.config/mako" "$TARGET_HOME/Pictures/Screenshots"
+  cat > "$TARGET_HOME/.config/gtk-3.0/settings.ini" <<'GTK'
+[Settings]
+gtk-application-prefer-dark-theme=1
+gtk-theme-name=Adwaita-dark
+gtk-font-name=Adwaita Sans 10
+GTK
+  cp "$TARGET_HOME/.config/gtk-3.0/settings.ini" "$TARGET_HOME/.config/gtk-4.0/settings.ini"
+  chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.config/hypr" "$TARGET_HOME/.config/waybar" \
+    "$TARGET_HOME/.config/wofi" "$TARGET_HOME/.config/kitty" \
+    "$TARGET_HOME/.config/gtk-3.0" "$TARGET_HOME/.config/gtk-4.0" \
+    "$TARGET_HOME/.config/mako" "$TARGET_HOME/.config/hypr/wallpapers" \
+    "$TARGET_HOME/Pictures/Screenshots"
+  touch "$TARGET_HOME/.config/hypr/.uuyc-anime-theme-v3"
+  chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.config/hypr/.uuyc-anime-theme-v3"
+fi
+
+profile="$TARGET_HOME/.bash_profile"
+old_marker='# >>> uuyc Hyprland session >>>'
+new_marker='# >>> uuyc Hyprland Lua session >>>'
+if grep -Fq "$old_marker" "$profile" 2>/dev/null; then
+  sed -i '/# >>> uuyc Hyprland session >>>/,/# <<< uuyc Hyprland session <<</d' "$profile"
+fi
+if ! grep -Fq "$new_marker" "$profile" 2>/dev/null; then
+  cat >> "$profile" <<'PROFILE'
+# >>> uuyc Hyprland Lua session >>>
+if [ "$(tty 2>/dev/null)" = /dev/tty2 ]; then
+  export XDG_SESSION_TYPE=wayland
+  export XDG_CURRENT_DESKTOP=Hyprland
+  export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  loginctl activate "${XDG_SESSION_ID:-}" 2>/dev/null || true
+  exec dbus-run-session -- start-hyprland -- --config "$HOME/.config/hypr/hyprland.lua"
+fi
+# <<< uuyc Hyprland Lua session <<<
+PROFILE
+  chown "$TARGET_USER:$TARGET_USER" "$profile"
+fi
+
+loginctl enable-linger "$TARGET_USER"
+systemctl daemon-reload
+systemctl enable --now getty@tty2.service
+
+# Let the tty autologin activate its logind seat and create the Wayland socket.
+for _ in $(seq 1 30); do
+  if runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+      hyprctl instances -j 2>/dev/null | grep -q '"wl_socket"'; then
+    break
+  fi
+  sleep 1
+done
+if runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+    hyprctl instances -j 2>/dev/null | grep -q '"wl_socket"'; then
+  systemctl --user -M "${TARGET_USER}@" restart --no-block uuremote-native.service || true
+fi
+
+cat <<MSG
+Hyprland anime theme is enabled on tty2 for $TARGET_USER.
+- Three anime wallpapers rotate every six minutes.
+- Sakura notifications, Waybar power menu, Wofi launcher, Kitty, and Hyprlock are configured.
+- The UU host wrapper automatically selects Hyprland Wayland capture.
+MSG

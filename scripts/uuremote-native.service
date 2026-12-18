@@ -1,6 +1,6 @@
 [Unit]
-Description=UU Remote Linux host (unofficial, LightDM/Xvfb :0)
-# Never give up: X may appear late (LightDM restart, logout/login).
+Description=UU Remote Linux host (X11 or Wayland)
+# Never give up: a desktop may appear late (login, logout, compositor restart).
 StartLimitIntervalSec=0
 StartLimitBurst=0
 
@@ -12,9 +12,7 @@ Environment=UU_VIDEO_CODEC=h264
 Environment=UU_VIDEO_ENCODER=cpu
 # 2 s keyframe interval: shorter stalls when video resumes after idle.
 Environment=UU_VIDEO_GOP_SECONDS=2
-# Wait for any answerable local X display; uu-host-run picks the best one.
-ExecStartPre=/usr/local/bin/uu-wait-x11 any 180
-# Pick a display that answers (display.env can be stale after logout).
+# Wait for a Wayland socket or an answerable X display and select its backend.
 ExecStart=/usr/local/bin/uu-host-run
 Restart=always
 RestartSec=3

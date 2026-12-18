@@ -247,6 +247,21 @@ cmd_status() {
   else
     echo "display host: $hd (tidak merespons -> host mungkin headless)"
   fi
+  local host_pid host_backend host_output
+  host_pid="$(pgrep -xo uuremote-server 2>/dev/null || true)"
+  if [[ -n "$host_pid" && -r "/proc/$host_pid/environ" ]]; then
+    host_backend="$(tr '\0' '\n' <"/proc/$host_pid/environ" | sed -n 's/^UU_DESKTOP_BACKEND=//p' | tail -1)"
+    host_output="$(tr '\0' '\n' <"/proc/$host_pid/environ" | sed -n 's/^UU_WAYLAND_OUTPUT=//p' | tail -1)"
+    if [[ "$host_backend" == wayland ]]; then
+      echo "capture     : Wayland${host_output:+ ($host_output)}"
+    elif [[ "$host_backend" == portal ]]; then
+      echo "capture     : Wayland / Desktop Portal"
+    elif [[ -n "$host_backend" ]]; then
+      echo "capture     : $host_backend"
+    else
+      echo "capture     : X11"
+    fi
+  fi
   echo ""
   as_user uuremote-server doctor 2>&1 | sed -n '/-- account and service/,$p' || true
   if user_bus_ok; then

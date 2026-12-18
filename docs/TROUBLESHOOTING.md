@@ -2,7 +2,7 @@
 
 ## Client connects but takes very long / no desktop
 
-The host has no X display to capture. Check:
+The host may not have an available Wayland or X11 session. Check:
 
 ```bash
 journalctl --user -u uuremote-native.service -n 50 --no-pager \
@@ -10,12 +10,15 @@ journalctl --user -u uuremote-native.service -n 50 --no-pager \
 ```
 
 - `x11_init failed` / `Desktop unavailable` -> the host has no live display
-  (often a stale `display.env`). Restart it; `uu-host-run` picks a display
-  that answers and rewrites the file:
+  (often a stale `display.env` or a compositor that has not started). Restart
+  it; `uu-host-run` waits for Wayland or X11, then selects the active backend:
   ```bash
   systemctl --user restart uuremote-native.service
   cat ~/.config/uuyc/display.env
   ```
+- For Wayland, check that the service user can see its compositor socket and
+  inspect the backend with `uuyc status`. Hyprland/wlroots use native capture;
+  GNOME/Plasma use the desktop portal and require screen sharing permission.
 - The XFCE autostart restarts the host on each login (`restart`, not
   `start`). Make sure `~/.config/autostart/uuremote-native.desktop` exists.
 - *Headless mode is sticky*: the host does not retry X on its own. Restart the
@@ -281,9 +284,10 @@ hilang (`:10`). Logout xrdp tidak selalu memicu hook LightDM, jadi file itu
 tidak kembali ke `:0`.
 
 Perbaikan (sudah terpasang):
-- `uu-host-run` (dipakai unit sebagai `ExecStart`) memilih layar pertama yang
-  menjawab: nilai `display.env`, lalu `:0`, lalu socket X lain. Hasilnya
-  ditulis ulang ke `display.env`.
+- `uu-host-run` (dipakai unit sebagai `ExecStart`) memilih sesi Wayland aktif
+  terlebih dahulu, kemudian memilih layar X11 yang menjawab: nilai
+  `display.env`, `:0`, lalu socket X lain. Hasil X11 ditulis ulang ke
+  `display.env`.
 - `uu-display-guard.service` (root, cek tiap 5 detik) memindahkan host ke
   `:0` bila socket layar di `display.env` hilang, mis. saat sesi berakhir.
 

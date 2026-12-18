@@ -1,12 +1,101 @@
 #!/bin/sh
-# Run the UU host on a display that really answers.
-#
-# Why: ~/.config/uuyc/display.env is loaded by the unit and can keep a dead
-# display after the session that owned it ends (for example xrdp :10). The
-# host then fails with "x11_init failed with code -1" and a remote client
-# cannot connect. Here we check the wanted display, then :0, then any other
-# local display, write the result to display.env, and exec the host.
+# Prefer a live Wayland desktop, then fall back to an available X11 display.
 set -u
+
+uid="$(id -u)"
+runtime="${XDG_RUNTIME_DIR:-/run/user/$uid}"
+
+configure_wayland() {
+  [ -d "$runtime" ] || return 1
+
+  socket="${WAYLAND_DISPLAY:-}"
+  if [ -n "$socket" ]; then
+    case "$socket" in
+      /*) [ -S "$socket" ] || socket="" ;;
+      *) [ -S "$runtime/$socket" ] || socket="" ;;
+    esac
+  fi
+  if [ -z "$socket" ]; then
+    for candidate in "$runtime"/wayland-*; do
+      [ -S "$candidate" ] || continue
+      socket="${candidate##*/}"
+      break
+    done
+  fi
+  [ -n "$socket" ] || return 1
+
+  export XDG_RUNTIME_DIR="$runtime"
+  export WAYLAND_DISPLAY="$socket"
+  export XDG_SESSION_TYPE=wayland
+  export UU_DESKTOP_BACKEND=wayland
+  unset UU_WAYLAND_OUTPUT HYPRLAND_INSTANCE_SIGNATURE
+
+  # Hyprland exposes the focused output through its control socket.
+  if command -v hyprctl >/dev/null 2>&1; then
+    instances="$(XDG_RUNTIME_DIR="$runtime" hyprctl instances -j 2>/dev/null || true)"
+    instance="$(printf '%s' "$instances" | python3 -c '
+import json, sys
+try:
+    rows = json.load(sys.stdin)
+    rows.sort(key=lambda row: row.get("time", 0), reverse=True)
+    if rows:
+        print(rows[0].get("instance", ""), rows[0].get("wl_socket", ""), sep="\t")
+except Exception:
+    pass
+' 2>/dev/null)"
+    signature="$(printf '%s' "$instance" | cut -f1)"
+    hypr_socket="$(printf '%s' "$instance" | cut -f2)"
+    if [ -n "$signature" ] && [ -n "$hypr_socket" ] && [ -S "$runtime/$hypr_socket" ]; then
+      monitors="$(XDG_RUNTIME_DIR="$runtime" HYPRLAND_INSTANCE_SIGNATURE="$signature" \
+        hyprctl monitors -j 2>/dev/null || true)"
+      output="$(printf '%s' "$monitors" | python3 -c '
+import json, sys
+try:
+    rows = json.load(sys.stdin)
+    row = next((item for item in rows if item.get("focused")), None)
+    if row:
+        print(row.get("name", ""))
+except Exception:
+    pass
+' 2>/dev/null)"
+      if [ -n "$output" ]; then
+        export WAYLAND_DISPLAY="$hypr_socket"
+        export HYPRLAND_INSTANCE_SIGNATURE="$signature"
+        export UU_WAYLAND_OUTPUT="$output"
+        export XDG_CURRENT_DESKTOP=Hyprland
+        echo "uu-host-run: capturing Hyprland output $output ($hypr_socket)"
+        return 0
+      fi
+    fi
+  fi
+
+  # GNOME and Plasma use the desktop portal backend; wlroots compositors use
+  # the native Wayland backend. Keep an existing desktop name when supplied.
+  desktop="${XDG_CURRENT_DESKTOP:-}"
+  if [ -z "$desktop" ]; then
+    if pgrep -u "$uid" -x gnome-shell >/dev/null 2>&1; then
+      desktop=GNOME
+    elif pgrep -u "$uid" -x plasmashell >/dev/null 2>&1; then
+      desktop=KDE
+    elif pgrep -u "$uid" -x sway >/dev/null 2>&1; then
+      desktop=sway
+    elif pgrep -u "$uid" -x niri >/dev/null 2>&1; then
+      desktop=niri
+    fi
+  fi
+  case ":$desktop:" in
+    *:GNOME:*|*:KDE:*|*:KDE-Plasma:*)
+      export UU_DESKTOP_BACKEND=portal
+      export XDG_CURRENT_DESKTOP="$desktop"
+      echo "uu-host-run: capturing Wayland desktop through portal ($desktop, $socket)"
+      ;;
+    *)
+      [ -n "$desktop" ] && export XDG_CURRENT_DESKTOP="$desktop"
+      echo "uu-host-run: capturing Wayland desktop ($desktop, $socket)"
+      ;;
+  esac
+  return 0
+}
 
 answers() {
   [ -n "${1:-}" ] || return 1
@@ -25,16 +114,27 @@ pick_display() {
   return 1
 }
 
-chosen="$(pick_display "${DISPLAY:-}")" || {
-  echo "uu-host-run: no X display answers" >&2
-  exit 1
-}
+# A user service can start before the graphical login. Wait for either
+# protocol instead of making Wayland sessions fail the old X11-only precheck.
+attempt=0
+while [ "$attempt" -lt 180 ]; do
+  if configure_wayland; then
+    exec /usr/bin/uuremote-server
+  fi
+  chosen="$(pick_display "${DISPLAY:-}")" || chosen=""
+  if [ -n "$chosen" ]; then
+    if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
+      f="$HOME/.config/uuyc/display.env"
+      mkdir -p "$HOME/.config/uuyc" 2>/dev/null || true
+      printf 'DISPLAY=%s\n' "$chosen" >"$f" 2>/dev/null || true
+    fi
+    echo "uu-host-run: capturing X11 display $chosen"
+    export UU_DESKTOP_BACKEND=x11
+    DISPLAY="$chosen" exec /usr/bin/uuremote-server
+  fi
+  attempt=$((attempt + 1))
+  sleep 1
+done
 
-if [ -n "${HOME:-}" ] && [ -d "$HOME" ]; then
-  f="$HOME/.config/uuyc/display.env"
-  mkdir -p "$HOME/.config/uuyc" 2>/dev/null || true
-  printf 'DISPLAY=%s\n' "$chosen" >"$f" 2>/dev/null || true
-fi
-
-echo "uu-host-run: capturing display $chosen"
-DISPLAY="$chosen" exec /usr/bin/uuremote-server
+echo "uu-host-run: no Wayland socket or answerable X11 display appeared" >&2
+exit 1
