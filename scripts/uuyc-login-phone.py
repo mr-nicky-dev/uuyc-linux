@@ -13,7 +13,7 @@ Every request is signed like the official client:
 
 Usage:
   uuyc-login-phone send  --country-code 62 --mobile 81234567890
-  uuyc-login-phone login --country-code 62 --mobile 81234567890 --code 123456
+  printf '%s\n' 123456 | uuyc-login-phone login --country-code 62 --mobile 81234567890 --code-stdin
 
 Exit code 0 on success. Errors go to stderr.
 """
@@ -143,7 +143,9 @@ def api(path: str, payload: dict, method: str = "POST", signed_headers_extra: di
         except ValueError:
             parsed = {}
         msg = parsed.get("msg") or repr(data[:200])
-        debug_log(f"{method} {path.split('?')[0]} http={exc.code} code={parsed.get('code')} msg={msg}")
+        # Server error text can echo submitted account data; keep persistent
+        # diagnostics limited to the endpoint and response codes.
+        debug_log(f"{method} {path.split('?')[0]} http={exc.code} code={parsed.get('code')}")
         raise ApiError(exc.code, parsed.get("code"), msg)
     except ApiError:
         raise
@@ -300,10 +302,15 @@ def main():
 
     p_login = sub.add_parser("login", help="tukar kode OTP jadi token login")
     add_common(p_login)
-    p_login.add_argument("--code", required=True)
+    p_login.add_argument("--code-stdin", action="store_true", required=True,
+                         help="read the OTP from stdin to keep it out of process arguments")
     p_login.set_defaults(func=cmd_login)
 
     args = parser.parse_args()
+    if args.cmd == "login":
+        args.code = sys.stdin.readline().strip()
+        if not args.code:
+            die("kode OTP kosong; kirim kode lewat stdin")
     if args.cmd in ("devices", "check"):
         try:
             args.func(args)

@@ -144,7 +144,8 @@ cmd_login_phone() {
       continue
     fi
     echo ""
-    if as_user "$helper" login --country-code "$cc" --mobile "$num" --code "$code"; then
+    if printf '%s\n' "$code" | as_user "$helper" login \
+        --country-code "$cc" --mobile "$num" --code-stdin; then
       echo ""
       echo "Login berhasil."
       # Token baru hanya dibaca host saat start; restart supaya device langsung jalan.
@@ -406,28 +407,15 @@ cmd_tune() {
     echo "perintah terakhir:"
     grep 'video:' "$logf" | tail -1
   fi
-  # simple adaptive hint/auto: use recent RTT from host logs
+  # Show an adaptive hint from recent RTT without changing tune state.
   local rtt
   rtt=$(as_user journalctl --user -u "$UNIT" -n 80 --no-pager 2>/dev/null | sed -n 's/.*rtcp_rtt_ms=Some(\([0-9.]*\)).*/\1/p' | tail -1)
   if [[ -n "$rtt" ]]; then
     echo "rtt terakhir: ${rtt}ms"
     if awk -v r="$rtt" 'BEGIN{exit !(r>800)}'; then
       echo "saran: RTT tinggi (>800ms) -> pertimbangkan 'uuyc tune off' untuk link lebih stabil"
-      if [[ "$action" == "auto" && -f "$conf" ]]; then
-        echo "auto: mematikan tune karena RTT tinggi"
-        sudo rm -f "$conf"
-        cmd_restart
-        return 0
-      fi
     else
       echo "saran: RTT normal -> tune boleh ON"
-      if [[ "$action" == "auto" && ! -f "$conf" ]]; then
-        echo "auto: menyalakan tune karena RTT normal"
-        local src; src="$(tune_source)" || { echo "error: file quality.conf tidak ada" >&2; return 1; }
-        install -d "$dir"; sudo install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$src" "$conf"
-        cmd_restart
-        return 0
-      fi
     fi
   fi
 }

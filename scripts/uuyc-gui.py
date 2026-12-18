@@ -44,9 +44,10 @@ def uuyc_cmd():
     return shutil.which("uuyc") or "/usr/local/bin/uuyc"
 
 
-def run(cmd, timeout=120):
+def run(cmd, timeout=120, input_text=None):
     try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                           input=input_text)
     except Exception as exc:  # noqa: BLE001
         return False, str(exc)
     return p.returncode == 0, ((p.stdout or "") + (p.stderr or "")).strip()
@@ -287,8 +288,10 @@ class App(Gtk.Window):
 
     # ------------------------------------------------------------ actions
     def set_status(self, text, error=False):
-        self.login_status.set_markup(
-            ("<span foreground='#c01c28'>%s</span>" if error else "%s") % text)
+        safe_text = GLib.markup_escape_text(str(text))
+        markup = ("<span foreground='#c01c28'>%s</span>" % safe_text
+                  if error else safe_text)
+        self.login_status.set_markup(markup)
 
     def busy(self, on):
         for w in (self.send_btn, self.cc_entry, self.num_entry, self.qr_btn):
@@ -342,8 +345,8 @@ class App(Gtk.Window):
         self.code_entry.set_sensitive(False)
 
         def work():
-            ok, out = run([helper_path(), "login",
-                           "--country-code", cc, "--mobile", num, "--code", code])
+            ok, out = run([helper_path(), "login", "--country-code", cc,
+                           "--mobile", num, "--code-stdin"], input_text=code + "\n")
             if ok:
                 ok2, out2 = run([uuyc_cmd(), "restart"])
                 return GLib.idle_add(self.after_login, ok, out, ok2)
