@@ -29,12 +29,24 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = os.environ.get("UU_BASE_URL", "https://api.nrd.nie.163.com").rstrip("/")
+DEFAULT_BASE = "https://api.nrd.nie.163.com"
+# Alternate endpoints are for local development only. Production ignores an
+# inherited UU_BASE_URL unless the caller explicitly opts into test mode.
+TEST_ENDPOINTS = os.environ.get("UUYC_ALLOW_TEST_ENDPOINT") == "1"
+BASE = (os.environ.get("UU_BASE_URL", DEFAULT_BASE) if TEST_ENDPOINTS else DEFAULT_BASE).rstrip("/")
 # Built into the official client; UU_SIGN_KEY overrides it if NetEase rotates it.
 SIGN_KEY = os.environ.get("UU_SIGN_KEY", "alWiSzXZTLu3WfFnw13uBru3").encode()
 CLIENT_VERSION_NAME = "4.50.0.6652"
 CLIENT_VERSION_CODE = "6652"
 USER_AGENT = "UURemote/4.50.0 (Windows NT 10.0; Win64; x64)"
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+
+
+class RejectRedirects(urllib.request.HTTPRedirectHandler):
+    """API requests carry OTPs or account tokens; never forward them on redirects."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def config_path() -> str:
@@ -134,10 +146,13 @@ def api(path: str, payload: dict, method: str = "POST", signed_headers_extra: di
     req = urllib.request.Request(BASE + path, data=body if method != "GET" else None,
                                  headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = resp.read()
+        opener = urllib.request.build_opener(RejectRedirects())
+        with opener.open(req, timeout=20) as resp:
+            data = resp.read(MAX_RESPONSE_BYTES + 1)
+        if len(data) > MAX_RESPONSE_BYTES:
+            raise ApiError(0, None, "balasan API terlalu besar")
     except urllib.error.HTTPError as exc:
-        data = exc.read()
+        data = exc.read(8192)
         try:
             parsed = json.loads(data)
         except ValueError:

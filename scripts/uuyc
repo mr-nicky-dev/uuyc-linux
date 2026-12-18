@@ -304,10 +304,13 @@ cmd_display() {
     return 1
   fi
   local dir="$TARGET_HOME/.config/uuyc"
-  mkdir -p "$dir"
-  printf 'DISPLAY=%s\n' "$want" > "$dir/display.env"
-  if [[ "$(id -un)" != "$TARGET_USER" ]]; then
-    chown -R "$TARGET_USER":"$TARGET_USER" "$dir" 2>/dev/null || true
+  if ! as_user mkdir -p "$dir"; then
+    echo "error: tidak bisa membuat konfigurasi display untuk '$TARGET_USER'." >&2
+    return 1
+  fi
+  if ! printf 'DISPLAY=%s\n' "$want" | as_user tee "$dir/display.env" >/dev/null; then
+    echo "error: tidak bisa menyimpan konfigurasi display untuk '$TARGET_USER'." >&2
+    return 1
   fi
   echo "Host pindah ke layar $want..."
   start_host
@@ -380,14 +383,13 @@ cmd_tune() {
 
   if [[ "$mode" == "on" ]]; then
     src="$(tune_source)" || { echo "error: file quality.conf tidak ada (pasang: sudo ./install-all.sh)" >&2; return 1; }
-    mkdir -p "$dir"
-    install -m 0644 "$src" "$conf"
-    if [[ "$(id -un)" != "$TARGET_USER" ]]; then
-      chown -R "$TARGET_USER":"$TARGET_USER" "$dir" "$TARGET_HOME/.config/systemd" 2>/dev/null || true
+    if ! as_user install -D -m 0644 "$src" "$conf"; then
+      echo "error: tidak bisa memasang konfigurasi tuning untuk '$TARGET_USER'." >&2
+      return 1
     fi
     echo "Tuning video: ON (bitrate s.d. 2.5 Mbps, preset veryfast, profil main)"
   elif [[ "$mode" == "off" ]]; then
-    rm -f "$conf"
+    as_user rm -f "$conf"
     echo "Tuning video: OFF (kembali ke setelan bawaan host)"
   fi
 
@@ -433,15 +435,19 @@ cmd_overlay() {
   fi
   case "$action" in
     off|stop)
-      pkill -f uuyc-overlay.py >/dev/null 2>&1 || true
+      as_user pkill -f uuyc-overlay.py >/dev/null 2>&1 || true
       echo "Overlay dimatikan."
       ;;
     on|start|status)
       if [[ "$action" == "status" ]]; then
-        if pgrep -af uuyc-overlay.py >/dev/null 2>&1; then pgrep -af uuyc-overlay.py; else echo "overlay: mati"; fi
+        if as_user pgrep -af uuyc-overlay.py >/dev/null 2>&1; then
+          as_user pgrep -af uuyc-overlay.py
+        else
+          echo "overlay: mati"
+        fi
         return 0
       fi
-      if pgrep -f uuyc-overlay.py >/dev/null 2>&1; then
+      if as_user pgrep -f uuyc-overlay.py >/dev/null 2>&1; then
         echo "Overlay sudah jalan."
         return 0
       fi
@@ -451,7 +457,8 @@ cmd_overlay() {
       fi
       local disp
       disp="$(host_display)"
-      as_user env DISPLAY="$disp" XDG_RUNTIME_DIR="/run/user/$TARGET_UID" python3 "$o" >/tmp/uuyc-overlay.log 2>&1 & disown || true
+      as_user sh -c 'mkdir -p "$HOME/.cache/uuyc"; setsid nohup env DISPLAY="$1" XDG_RUNTIME_DIR="$2" python3 "$3" >"$HOME/.cache/uuyc/overlay.log" 2>&1 </dev/null &' \
+        sh "$disp" "/run/user/$TARGET_UID" "$o" >/dev/null 2>&1 || return 1
       echo "Overlay aktif di $disp (pojok kanan atas)."
       ;;
     *)
