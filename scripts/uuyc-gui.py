@@ -348,7 +348,7 @@ class App(Gtk.Window):
             ok, out = run([helper_path(), "login", "--country-code", cc,
                            "--mobile", num, "--code-stdin"], input_text=code + "\n")
             if ok:
-                ok2, out2 = run([uuyc_cmd(), "restart"])
+                ok2, out2 = run([uuyc_cmd(), "restart"], timeout=300)
                 return GLib.idle_add(self.after_login, ok, out, ok2)
             return GLib.idle_add(self.after_login, ok, out, False)
 
@@ -398,7 +398,7 @@ class App(Gtk.Window):
 
     def _restart_host_then_refresh(self):
         def work():
-            ok, _ = run([uuyc_cmd(), "restart"])
+            ok, _ = run([uuyc_cmd(), "restart"], timeout=300)
             GLib.idle_add(self._after_restart, ok)
 
         threading.Thread(target=work, daemon=True).start()

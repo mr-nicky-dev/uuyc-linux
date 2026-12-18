@@ -122,7 +122,10 @@ install -o root -g root -m 0755 "$HERE/scripts/uu-greeter-on-top.sh" /usr/local/
 install -o root -g root -m 0644 "$HERE/scripts/uu-greeter-on-top.service" /etc/systemd/system/uu-greeter-on-top.service
 
 echo "[5/8] UU host service (user=$TARGET_USER, capture :0, mic+audio on)"
-install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
+install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 \
+  "$TARGET_HOME/.config/systemd" \
+  "$TARGET_HOME/.config/systemd/user" \
+  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native.service" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-microphone.conf" \
@@ -234,12 +237,18 @@ if [[ ! -S "/run/user/$TARGET_UID/bus" ]]; then
   echo "         lalu: systemctl start user-runtime-dir@$TARGET_UID.service" >&2
 fi
 if systemctl --user -M "${TARGET_USER}@" status >/dev/null 2>&1; then
-  systemctl --user -M "${TARGET_USER}@" daemon-reload >/dev/null 2>&1 || true
-  systemctl --user -M "${TARGET_USER}@" enable uuremote-native.service >/dev/null 2>&1 || true
-  systemctl --user -M "${TARGET_USER}@" restart --no-block uuremote-native.service >/dev/null 2>&1 || true
+  systemctl --user -M "${TARGET_USER}@" daemon-reload >/dev/null 2>&1 || \
+    echo "warning: gagal reload systemd user untuk '$TARGET_USER'." >&2
+  if ! systemctl --user -M "${TARGET_USER}@" enable uuremote-native.service >/dev/null 2>&1; then
+    echo "warning: gagal enable uuremote-native.service untuk '$TARGET_USER'." >&2
+  elif ! systemctl --user -M "${TARGET_USER}@" restart --no-block uuremote-native.service >/dev/null 2>&1; then
+    echo "warning: gagal restart uuremote-native.service untuk '$TARGET_USER'." >&2
+  fi
 else
-  runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
-    sh -c 'systemctl --user daemon-reload; systemctl --user enable uuremote-native.service; systemctl --user restart --no-block uuremote-native.service' || true
+  if ! runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" \
+      sh -c 'systemctl --user daemon-reload && systemctl --user enable uuremote-native.service && systemctl --user restart --no-block uuremote-native.service'; then
+    echo "warning: gagal mengaktifkan uuremote-native.service untuk '$TARGET_USER'." >&2
+  fi
 fi
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"
