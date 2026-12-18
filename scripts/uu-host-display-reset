@@ -1,7 +1,24 @@
 #!/bin/bash
-# LightDM session-cleanup hook: after a desktop session ends, the login screen
-# (:0) is the only screen left. Point the host back at it so a remote client
-# still sees something.
+# LightDM session-cleanup hook: after a desktop session ends, point the host
+# back to LightDM's live X display. LightDM can allocate something other than :0.
 set -u
 
-exec /usr/local/bin/uuyc display :0 >/dev/null 2>&1 || true
+pick_display() {
+  if DISPLAY=:0 xdpyinfo >/dev/null 2>&1; then
+    echo :0
+    return 0
+  fi
+  for s in /tmp/.X11-unix/X*; do
+    [ -S "$s" ] || continue
+    d=":${s##*X}"
+    if DISPLAY="$d" xdpyinfo >/dev/null 2>&1; then
+      echo "$d"
+      return 0
+    fi
+  done
+  return 1
+}
+
+display="$(pick_display || true)"
+[ -n "$display" ] || exit 0
+exec /usr/local/bin/uuyc display "$display" >/dev/null 2>&1 || true
