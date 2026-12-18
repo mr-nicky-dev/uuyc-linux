@@ -23,6 +23,7 @@ for req in \
   "$HERE/scripts/uuremote-native-microphone.conf" \
   "$HERE/scripts/uuremote-native-tune.conf" \
   "$HERE/scripts/uuremote-native-quality.conf" \
+  "$HERE/scripts/99-uuyc-uinput.rules" \
   "$HERE/scripts/uu-host-run" \
   "$HERE/scripts/uu-display-guard" \
   "$HERE/scripts/uu-wait-x11"; do
@@ -139,6 +140,19 @@ install -o root -g root -m 0644 "$HERE/scripts/uuremote-native-quality.conf" \
   /usr/local/lib/uuyc/uuremote-native-quality.conf
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-quality.conf" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/quality.conf"
+
+echo "[5b/8] allow the host user to create virtual input devices"
+install -d /etc/udev/rules.d
+sed "s/__TARGET_USER__/$TARGET_USER/g" "$HERE/scripts/99-uuyc-uinput.rules" \
+  > /etc/udev/rules.d/99-uuyc-uinput.rules
+chmod 0644 /etc/udev/rules.d/99-uuyc-uinput.rules
+udevadm control --reload-rules >/dev/null 2>&1 || true
+udevadm trigger --action=change --subsystem-match=misc --sysname-match=uinput \
+  >/dev/null 2>&1 || true
+if [[ -c /dev/uinput ]]; then
+  chown "$TARGET_USER" /dev/uinput
+  chmod 0600 /dev/uinput
+fi
 
 echo "[6/8] disable screensaver/idle blanking + keep sessions alive"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"

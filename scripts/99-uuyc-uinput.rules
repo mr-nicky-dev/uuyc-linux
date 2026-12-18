@@ -1,0 +1,1 @@
+KERNEL=="uinput", OWNER="__TARGET_USER__", MODE="0600"
