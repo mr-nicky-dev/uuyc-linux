@@ -44,9 +44,20 @@ case "$(uname -m)" in
 esac
 
 echo "[1/8] dependencies"
-pacman -Syu --noconfirm --needed opus pipewire pipewire-pulse wireplumber ca-certificates curl ffmpeg \
-  lightdm lightdm-gtk-greeter xorg-server-xvfb xorg-xset xorg-xrandr xorg-xprop xorg-xdpyinfo \
-  accountsservice xdotool imagemagick python python-gobject gtk3
+if command -v pacman >/dev/null 2>&1; then
+  pacman -Syu --noconfirm --needed opus pipewire pipewire-pulse wireplumber ca-certificates curl ffmpeg binutils zstd desktop-file-utils \
+    lightdm lightdm-gtk-greeter xorg-server-xvfb xorg-xset xorg-xrandr xorg-xprop xorg-xdpyinfo \
+    accountsservice xdotool imagemagick python python-gobject gtk3
+elif command -v apt-get >/dev/null 2>&1; then
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    libopus0 pipewire pipewire-pulse wireplumber ca-certificates curl ffmpeg binutils zstd desktop-file-utils \
+    lightdm lightdm-gtk-greeter xvfb x11-xserver-utils x11-utils \
+    accountsservice xdotool imagemagick python3 python3-gi gir1.2-gtk-3.0
+else
+  echo "error: package manager tidak didukung (butuh pacman atau apt-get)" >&2
+  exit 1
+fi
 
 echo "[2/8] download uu-remote-linux v$VER"
 REL="https://github.com/VallierDev/uu-remote-linux/releases/download/v${VER}"
