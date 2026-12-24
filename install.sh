@@ -472,8 +472,29 @@ sed "s/__TARGET_USER__/$TARGET_USER/g" "$HERE/scripts/49-uuyc-power.rules" \
   > /etc/polkit-1/rules.d/49-uuyc-power.rules
 chmod 0644 /etc/polkit-1/rules.d/49-uuyc-power.rules
 systemctl daemon-reload
+# Hostname: JN-SLJ-xxx (random) if still default.
+# LightDM can only share the greeter display with the user session when the
+# hostname is the same as when the X server started. Set it before LightDM
+# starts, then restart LightDM if it changed.
+CUR_HOST=$(hostnamectl --static 2>/dev/null || hostname)
+HOSTNAME_CHANGED=0
+if [[ "$CUR_HOST" == "kali" || "$CUR_HOST" == "localhost" || -z "$CUR_HOST" ]]; then
+  NEW_HOST="JN-SLJ-$((RANDOM%900+100))"
+  hostnamectl set-hostname "$NEW_HOST" 2>/dev/null || true
+  echo "$NEW_HOST" > /etc/hostname
+  if grep -qE '^127\.0\.1\.1\b' /etc/hosts; then
+    sed -i "s/^127\.0\.1\.1\b.*/127.0.1.1\t$NEW_HOST/" /etc/hosts
+  else
+    echo -e "127.0.1.1\t$NEW_HOST" >> /etc/hosts
+  fi
+  echo "hostname set: $NEW_HOST"
+  HOSTNAME_CHANGED=1
+fi
 systemctl reset-failed lightdm >/dev/null 2>&1 || true
 systemctl enable --now lightdm >/dev/null 2>&1 || systemctl restart lightdm
+if [[ "${HOSTNAME_CHANGED:-0}" == 1 ]]; then
+  systemctl restart lightdm >/dev/null 2>&1 || true
+fi
 systemctl enable --now uu-greeter-on-top.service >/dev/null 2>&1 || systemctl restart uu-greeter-on-top.service
 systemctl enable --now uu-display-guard.service >/dev/null 2>&1 || systemctl restart uu-display-guard.service
 loginctl enable-linger "$TARGET_USER" >/dev/null 2>&1 || true
@@ -527,19 +548,6 @@ install -o root -g root -m 0755 "$HERE/scripts/uuyc-gui.py" /usr/local/bin/uuyc-
 rm -f /usr/share/applications/uuyc-login.desktop "$TARGET_HOME/Desktop/uuyc-login.desktop"
 update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
 
-# Hostname: JN-SLJ-xxx (random) if still default
-CUR_HOST=$(hostnamectl --static 2>/dev/null || hostname)
-if [[ "$CUR_HOST" == "kali" || "$CUR_HOST" == "localhost" || -z "$CUR_HOST" ]]; then
-  NEW_HOST="JN-SLJ-$((RANDOM%900+100))"
-  hostnamectl set-hostname "$NEW_HOST" 2>/dev/null || true
-  echo "$NEW_HOST" > /etc/hostname
-  if grep -qE '^127\.0\.1\.1\b' /etc/hosts; then
-    sed -i "s/^127\.0\.1\.1\b.*/127.0.1.1\t$NEW_HOST/" /etc/hosts
-  else
-    echo -e "127.0.1.1\t$NEW_HOST" >> /etc/hosts
-  fi
-  echo "hostname set: $NEW_HOST"
-fi
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-codec h264 >/dev/null 2>&1 || true
 runuser -u "$TARGET_USER" -- env XDG_RUNTIME_DIR="/run/user/$TARGET_UID" uuremote-server set-encoder cpu >/dev/null 2>&1 || true
 if [[ "${UU_ENABLE_HYPRLAND:-0}" == 1 ]]; then

@@ -1,23 +1,48 @@
 #!/bin/bash
 # LightDM session-cleanup hook: after a desktop session ends, point the host
-# back to LightDM's live X display. LightDM can allocate something other than :0.
+# back to a live display (the login screen). LightDM can allocate something
+# other than :0.
+#
+# LightDM also runs this for a stopped greeter auth session (failed/cancelled
+# login). Keep the host where it is when that display still answers, so the
+# client connection is not dropped while logging in.
 set -u
 
+if [ -z "${UU_TARGET_USER:-}" ]; then
+  for candidate in $(getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 && $6 ~ /^\/home\// {print $1}'); do
+    UU_TARGET_USER="${UU_TARGET_USER:-$candidate}"
+  done
+fi
+TARGET_USER="${UU_TARGET_USER:-kali}"
+TARGET_HOME="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6)"
+TARGET_HOME="${TARGET_HOME:-/home/$TARGET_USER}"
+FILE="$TARGET_HOME/.config/uuyc/display.env"
+
+answers() {
+  [ -n "${1:-}" ] || return 1
+  DISPLAY="$1" xdpyinfo >/dev/null 2>&1
+}
+
 pick_display() {
-  if DISPLAY=:0 xdpyinfo >/dev/null 2>&1; then
+  if answers :0; then
     echo :0
     return 0
   fi
   for s in /tmp/.X11-unix/X*; do
     [ -S "$s" ] || continue
     d=":${s##*X}"
-    if DISPLAY="$d" xdpyinfo >/dev/null 2>&1; then
+    if answers "$d"; then
       echo "$d"
       return 0
     fi
   done
   return 1
 }
+
+cur="$(sed -n 's/^DISPLAY=//p' "$FILE" 2>/dev/null | tail -1)"
+if [ -n "$cur" ] && answers "$cur"; then
+  exit 0
+fi
 
 display="$(pick_display || true)"
 [ -n "$display" ] || exit 0

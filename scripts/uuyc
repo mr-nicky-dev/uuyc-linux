@@ -319,6 +319,14 @@ cmd_display() {
     return 1
   fi
   local dir="$TARGET_HOME/.config/uuyc"
+  # Jangan restart host bila sudah di layar yang sama: restart memutus
+  # koneksi klien (mis. saat login/logout di layar yang sama).
+  local cur=""
+  cur="$(as_user sed -n 's/^DISPLAY=//p' "$dir/display.env" 2>/dev/null | tail -1 || true)"
+  if [[ "$cur" == "$want" ]] && as_user systemctl --user is-active --quiet "$UNIT" 2>/dev/null; then
+    echo "Host sudah di layar $want."
+    return 0
+  fi
   if ! as_user mkdir -p "$dir"; then
     echo "error: tidak bisa membuat konfigurasi display untuk '$TARGET_USER'." >&2
     return 1
