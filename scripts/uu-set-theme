@@ -59,9 +59,18 @@ GTK
     "$CFG_HOME/kitty" "$CFG_HOME/mako" "$CFG_HOME/gtk-3.0" "$CFG_HOME/gtk-4.0" \
     "$HOME_DIR/Pictures/Screenshots" 2>/dev/null || true
   echo "Tema anime (Sakura) dipasang untuk Hyprland."
-  exit 0
+  ANIME=1
 fi
 
+if [ "${ANIME:-0}" = 1 ]; then
+  # XFCE (current desktop) gets the anime Sakura look right now too:
+  # pink dark theme, pink icons, anime wallpaper, panel on top.
+  THEME_NAME="Kali-Pink-Dark"
+  ICON_NAME="Flat-Remix-Pink-Dark"
+  WALL="$HOME_DIR/.config/hypr/wallpapers/01-sakura-dusk.png"
+  PANEL_POS="p=6;x=0;y=0"
+  START_ICON="kali-panel-menu"
+else
 case "$THEME" in
   kali|kali-linux|default)
     THEME_NAME="Kali-Dark"
@@ -82,6 +91,7 @@ case "$THEME" in
     exit 2
     ;;
 esac
+fi
 
 if [ ! -d "/usr/share/themes/$THEME_NAME" ]; then
   echo "error: tema '$THEME_NAME' tidak terpasang di /usr/share/themes" >&2
