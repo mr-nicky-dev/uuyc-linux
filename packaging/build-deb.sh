@@ -45,6 +45,7 @@ done
 # Anime Sakura theme files (hypr, waybar, wofi, kitty, mako, wallpapers, xfce CSS)
 install -d "$D/usr/share/uuyc/themes/anime-sakura"
 cp -a "$ROOT/themes/anime-sakura/." "$D/usr/share/uuyc/themes/anime-sakura/"
+install -D -m 0644 "$ROOT/themes/anime-sakura/xfce/notifyd/gtk.css" "$D/usr/share/themes/AnimeSakura/xfce-notify-4.0/gtk.css"
 install_file 0755 "$ROOT/scripts/lightdm-xvfb" /usr/local/sbin/lightdm-xvfb
 install_file 0755 "$ROOT/scripts/uu-session-defaults" /usr/local/bin/uu-session-defaults
 install_file 0755 "$ROOT/scripts/uuyc-ffmpeg" /usr/local/lib/uuyc/ffmpeg

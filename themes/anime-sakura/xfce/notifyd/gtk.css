@@ -1,0 +1,70 @@
+/* Anime Sakura liquid glass notifications for xfce4-notifyd 0.9+
+   (theme name: AnimeSakura, installed in
+   /usr/share/themes/AnimeSakura/xfce-notify-4.0/gtk.css and ~/.themes).
+   Needs a running compositor (xcompmgr -c -n -f) for real transparency. */
+
+#XfceNotifyWindow {
+  background-color: transparent;
+  background-image: linear-gradient(135deg,
+      rgba(46, 52, 96, 0.62) 0%,
+      rgba(20, 22, 42, 0.48) 52%,
+      rgba(61, 34, 72, 0.60) 100%);
+  color: #f8e9f1;
+  border: 1px solid rgba(255, 160, 205, 0.92);
+  border-radius: 18px;
+  box-shadow: 0 8px 26px rgba(6, 8, 22, 0.62),
+              inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  padding: 14px 16px;
+  transition: all 220ms ease;
+}
+
+#XfceNotifyWindow:hover {
+  border-color: rgba(140, 229, 237, 0.95);
+  background-image: linear-gradient(135deg,
+      rgba(46, 52, 96, 0.72) 0%,
+      rgba(20, 22, 42, 0.58) 52%,
+      rgba(61, 34, 72, 0.70) 100%);
+}
+
+#XfceNotifyWindow label {
+  color: #f8e9f1;
+  text-shadow: 0 1px 2px rgba(8, 10, 26, 0.55);
+}
+
+#XfceNotifyWindow label#summary {
+  font-weight: 700;
+  color: #ffffff;
+}
+
+#XfceNotifyWindow label#body {
+  color: #fbe4ef;
+}
+
+#XfceNotifyWindow image {
+  color: #ffb3d4;
+}
+
+#XfceNotifyWindow button {
+  background-image: linear-gradient(135deg,
+      rgba(255, 145, 195, 0.88), rgba(156, 140, 255, 0.78));
+  background-color: transparent;
+  color: #17172c;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(6, 8, 22, 0.35);
+  transition: all 180ms ease;
+}
+
+#XfceNotifyWindow button:hover {
+  background-image: linear-gradient(135deg,
+      rgba(156, 229, 237, 0.92), rgba(255, 145, 195, 0.86));
+  color: #17172c;
+}
+
+#XfceNotifyWindow .close-button {
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.10);
+  color: #ffd0e4;
+  border-radius: 9px;
+  box-shadow: none;
+}

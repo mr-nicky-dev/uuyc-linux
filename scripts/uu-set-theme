@@ -88,9 +88,30 @@ GTK
       "$PHELPER" "$CFG_HOME/hypr/wallpapers/01-sakura-dusk.png" \
       "$HOME_DIR/.config/xfce4/panel-glass.png" >/dev/null 2>&1 || true
   fi
+  # Notifications: AnimeSakura glass theme for xfce4-notifyd.
+  if [ -f "$THEME_DIR/xfce/notifyd/gtk.css" ]; then
+    install -d -o "$USER_NAME" -g "$USER_NAME" -m 0755 \
+      "$HOME_DIR/.themes/AnimeSakura/xfce-notify-4.0"
+    ins "$THEME_DIR/xfce/notifyd/gtk.css" \
+      "$HOME_DIR/.themes/AnimeSakura/xfce-notify-4.0/gtk.css"
+  fi
+  # Compositor for real glass transparency (xcompmgr) on anime theme login.
+  install -d -o "$USER_NAME" -g "$USER_NAME" -m 0755 "$HOME_DIR/.config/autostart"
+  cat > "$HOME_DIR/.config/autostart/uu-anime-compositor.desktop" <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Anime Sakura Compositor
+Comment=Transparency and shadows for the liquid glass anime theme
+Exec=/usr/bin/xcompmgr -c -n -f -F
+OnlyShowIn=XFCE;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+DESK
+  chown "$USER_NAME": "$HOME_DIR/.config/autostart/uu-anime-compositor.desktop" 2>/dev/null || true
   chown -R "$USER_NAME": "$CFG_HOME/hypr" "$CFG_HOME/waybar" "$CFG_HOME/wofi" \
     "$CFG_HOME/kitty" "$CFG_HOME/mako" "$CFG_HOME/gtk-3.0" "$CFG_HOME/gtk-4.0" \
-    "$HOME_DIR/Pictures/Screenshots" "$HOME_DIR/.config/xfce4" 2>/dev/null || true
+    "$HOME_DIR/Pictures/Screenshots" "$HOME_DIR/.config/xfce4" \
+    "$HOME_DIR/.themes/AnimeSakura" 2>/dev/null || true
   echo "Tema anime (Sakura) dipasang untuk Hyprland."
   ANIME=1
 fi
@@ -187,10 +208,40 @@ if [ -f "$CFG/xfce4-panel.xml" ]; then
   fi
 fi
 
+# Notifications: top-center, slide-out animation, AnimeSakura glass theme.
+NOTIFY="$CFG/xfce4-notifyd.xml"
+if [ "${ANIME:-0}" = 1 ]; then
+  if [ ! -f "$NOTIFY" ]; then
+    cat > "$NOTIFY" <<'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-notifyd" version="1.0">
+  <property name="theme" type="string" value="AnimeSakura"/>
+  <property name="notify-location" type="string" value="top-center"/>
+  <property name="do-slideout" type="bool" value="true"/>
+</channel>
+XML
+  else
+    sed -i -E '/name="(theme|notify-location|do-slideout)"/d' "$NOTIFY"
+    awk '
+      /<\/channel>/ {
+        print "  <property name=\"theme\" type=\"string\" value=\"AnimeSakura\"/>"
+        print "  <property name=\"notify-location\" type=\"string\" value=\"top-center\"/>"
+        print "  <property name=\"do-slideout\" type=\"bool\" value=\"true\"/>"
+      }
+      { print }
+    ' "$NOTIFY" > "$NOTIFY.tmp" && mv "$NOTIFY.tmp" "$NOTIFY"
+  fi
+elif [ -f "$NOTIFY" ]; then
+  sed -i -E '/name="(theme|notify-location|do-slideout)"/d' "$NOTIFY"
+fi
+
 chown -R "$USER_NAME": "$CFG" 2>/dev/null || true
 
 # Remove the old Win11 xcompmgr autostart; it adds latency and glitches.
 rm -f "$HOME_DIR/.config/autostart/xcompmgr.desktop" 2>/dev/null || true
+if [ "${ANIME:-0}" != 1 ]; then
+  rm -f "$HOME_DIR/.config/autostart/uu-anime-compositor.desktop" 2>/dev/null || true
+fi
 
 # Apply now when the user has a running XFCE session (best effort).
 UID_NUM="$(id -u "$USER_NAME" 2>/dev/null || true)"
@@ -235,6 +286,14 @@ if [ -n "$UID_NUM" ] && [ -S "$BUS" ] && pgrep -u "$USER_NAME" -x xfwm4 >/dev/nu
     # Keep compositing off: xfwm4 4.20 GL compositor does not work on llvmpipe.
     as_user_xf xfconf-query -c xfwm4 -p /general/use_compositing -s false
     as_user_xf sh -c 'pkill -x xfce4-panel 2>/dev/null; sleep 0.4; setsid nohup xfce4-panel >/dev/null 2>&1 < /dev/null &'
+    # Notifications: glass theme, top-center, slide-out on close.
+    as_user_xf xfconf-query -c xfce4-notifyd -p /theme -n -t string -s AnimeSakura
+    as_user_xf xfconf-query -c xfce4-notifyd -p /notify-location -n -t string -s top-center
+    as_user_xf xfconf-query -c xfce4-notifyd -p /do-slideout -n -t bool -s true
+    # Compositor for real transparency/shadows (needed by glass CSS).
+    if ! pgrep -u "$USER_NAME" -x xcompmgr >/dev/null 2>&1; then
+      as_user_xf sh -c 'setsid nohup /usr/bin/xcompmgr -c -n -f -F >/dev/null 2>&1 < /dev/null &'
+    fi
     # Shortcuts from the Hyprland anime config (Super+Enter kitty, Super+D
     # launcher, Super+E thunar, Super+B chromium, Super+Shift+Q power menu).
     for kv in \
@@ -251,6 +310,11 @@ if [ -n "$UID_NUM" ] && [ -S "$BUS" ] && pgrep -u "$USER_NAME" -x xfwm4 >/dev/nu
   else
     # Back to a normal full-width panel and no anime CSS.
     rm -f "$HOME_DIR/.config/gtk-3.0/gtk.css" "$HOME_DIR/.config/gtk-4.0/gtk.css"
+    rm -f "$HOME_DIR/.config/autostart/uu-anime-compositor.desktop"
+    as_user_xf xfconf-query -c xfce4-notifyd -p /theme -r
+    as_user_xf xfconf-query -c xfce4-notifyd -p /notify-location -r
+    as_user_xf xfconf-query -c xfce4-notifyd -p /do-slideout -r
+    pkill -u "$USER_NAME" -x xcompmgr 2>/dev/null || true
     as_user_xf xfconf-query -c xfce4-panel -p /panels/panel-1/background-style -s 0
     as_user_xf xfconf-query -c xfce4-panel -p /panels/panel-1/background-image -r
     as_user_xf xfconf-query -c xfce4-panel -p /panels/panel-1/length -s 100

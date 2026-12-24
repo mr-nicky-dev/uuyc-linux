@@ -283,13 +283,13 @@ echo "[1/8] dependencies"
 if command -v pacman >/dev/null 2>&1; then
   pacman -Syu --noconfirm --needed opus pipewire pipewire-pulse wireplumber libpulse ca-certificates curl ffmpeg binutils zstd desktop-file-utils \
     lightdm lightdm-gtk-greeter xorg-server-xvfb xorg-xset xorg-xrandr xorg-xprop xorg-xdpyinfo \
-    accountsservice xdotool imagemagick python python-gobject gtk3
+    accountsservice xdotool imagemagick python python-gobject gtk3 xcompmgr xfce4-notifyd
 elif command -v apt-get >/dev/null 2>&1; then
   apt-get update
   DEBIAN_FRONTEND=noninteractive apt-get install -y \
     libopus0 pulseaudio-utils pipewire pipewire-pulse wireplumber ca-certificates curl ffmpeg binutils zstd desktop-file-utils \
     lightdm lightdm-gtk-greeter xvfb x11-xserver-utils x11-utils \
-    accountsservice xdotool imagemagick python3 python3-gi gir1.2-gtk-3.0
+    accountsservice xdotool imagemagick python3 python3-gi gir1.2-gtk-3.0 xcompmgr xfce4-notifyd
 else
   echo "error: package manager tidak didukung (butuh pacman atau apt-get)" >&2
   exit 1
@@ -435,6 +435,9 @@ install -d -o root -g root /usr/share/uuyc/scripts
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-anime-power-menu" /usr/share/uuyc/scripts/uuyc-anime-power-menu
 install -d -o root -g root /usr/share/uuyc/themes/anime-sakura
 cp -a "$HERE/themes/anime-sakura/." /usr/share/uuyc/themes/anime-sakura/
+install -d -o root -g root /usr/share/themes/AnimeSakura/xfce-notify-4.0
+install -o root -g root -m 0644 "$HERE/themes/anime-sakura/xfce/notifyd/gtk.css" \
+  /usr/share/themes/AnimeSakura/xfce-notify-4.0/gtk.css
 install -o root -g root -m 0755 "$HERE/scripts/uu-display-guard" /usr/local/bin/uu-display-guard
 sed "s/__TARGET_USER__/$TARGET_USER/g" "$HERE/scripts/uu-display-guard.service" \
   > /etc/systemd/system/uu-display-guard.service
