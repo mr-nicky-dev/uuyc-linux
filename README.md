@@ -19,7 +19,7 @@ the installer downloads the third-party native host from its upstream release.
 - Video forced to **H.264 + CPU encoder** (no VAAPI on this VM).
 - **Two-way audio**:
   - host system audio -> client (Opus 48k stereo),
-  - client microphone -> Linux virtual source **`UU-Remote-Microphone`**.
+  - client microphone -> Linux virtual source **`uu-remote-microphone`**.
 - Host auto-restarts on every XFCE login (survives RDP logout/login).
 
 The **official uuyc 4.50 client is abandoned here**: it hangs on its splash
@@ -45,7 +45,7 @@ packet loss), `uuyc show`, `uuyc restart`, `uuyc logout`, `uuyc devices`,
 curl -fsSL https://raw.githubusercontent.com/mr-nicky-dev/uuyc-linux/main/install.sh | sudo bash
 ```
 
-Lokal (dari clone): `sudo ./install-all.sh`
+Lokal (dari clone): `sudo ./install.sh`
 
 ### Paket .deb
 
@@ -62,7 +62,7 @@ Paket tidak mengunduh apa pun saat dipasang. Bila `uuremote-server` belum
 ada, pesan setelah pemasangan menyuruh jalankan sekali:
 
 ```bash
-sudo /usr/share/uuyc/install-uuremote-native.sh
+sudo /usr/share/uuyc/install.sh --host-only
 ```
 
 Cabut paket: `sudo apt remove uuyc-linux`. Berkas di `/etc` dan data akun
@@ -78,7 +78,7 @@ Then:
    (SMS code) or **QR**. From the terminal: `uuyc login` or `uuyc login 2`.
 2. Or open the host window: `uuremote-server show`.
 3. In the client enable **speaker** and **microphone**.
-4. On Linux, pick **`UU-Remote-Microphone`** as the microphone if an app needs it.
+4. On Linux, pick **`uu-remote-microphone`** as the microphone if an app needs it.
 5. Check health and lag: `uuyc status`.
 
 ## Video quality and smooth playback
@@ -104,7 +104,7 @@ lower quality there, or run `uuyc tune off`.
 ## Repo layout
 
 ```
-install-uuremote-native.sh        # native host installer
+install.sh                        # satu-satunya installer (lengkap / --host-only)
 scripts/
   uuremote-native.service         # waits for X11/Wayland, never gives up
   uuremote-native-microphone.conf # systemd drop-in: UU_MICROPHONE=1 UU_AUDIO=1
@@ -181,7 +181,7 @@ sudo uuyc-enable-hyprland NAMA_USER
 Installer utama juga bisa mengaktifkannya sekaligus. Tentukan pengguna Arch karena nama default installer adalah `kali`:
 
 ```sh
-sudo UU_TARGET_USER=NAMA_USER UU_ENABLE_HYPRLAND=1 ./install-all.sh
+sudo UU_TARGET_USER=NAMA_USER UU_ENABLE_HYPRLAND=1 ./install.sh
 ```
 
 `uu-host-run` sekarang menunggu sesi grafis, lalu memilih Wayland bila tersedia dan X11 sebagai fallback. Hyprland memakai capture native; GNOME/Plasma memakai desktop portal; compositor lain mencoba backend Wayland native. Dukungan portal bergantung pada plugin portal dalam paket host dan persetujuan screen sharing desktop. `uuyc status` menampilkan backend aktif. Tema Sakura mencakup wallpaper yang berganti otomatis, notifikasi, Waybar, Wofi, Kitty, menu daya, dan Hyprlock. Konfigurasi memakai `hyprland.lua`. Pintasan: `Super+Enter` terminal, `Super+D` launcher, `Super+Q` tutup jendela, `Super+E` Thunar, `Super+B` Chromium, `Super+Shift+Q` menu daya, `Super+L` kunci layar.

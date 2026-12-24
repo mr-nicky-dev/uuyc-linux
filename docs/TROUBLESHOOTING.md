@@ -38,7 +38,7 @@ systemctl --user status uuremote-native.service
 `uuyc-linux` does not download the upstream binary. Install it once:
 
 ```bash
-sudo /usr/share/uuyc/install-uuremote-native.sh
+sudo /usr/share/uuyc/install.sh --host-only
 ```
 
 Then check `systemctl --user is-active uuremote-native.service` and
@@ -100,8 +100,14 @@ route. Lower the selected quality in the client to reduce relay congestion.
 
 ## Client microphone not reaching Linux apps
 
+- `pactl` (PulseAudio client tool) must be installed. The host needs it to
+  create the virtual microphone. Without it the log says
+  `Remote microphone unavailable: pactl unavailable` and the client cannot
+  enable the mic (`Remote microphone policy: value=0 supported=false`).
+  Debian/Ubuntu/Kali: `sudo apt install pulseaudio-utils`.
+  Arch: `sudo pacman -S libpulse`.
 - Ensure `UU_MICROPHONE=1` and the service was restarted.
-- In the app choose source **`UU-Remote-Microphone`**
+- In the app choose source **`uu-remote-microphone`**
   (`pactl list short sources` should list it).
 - Enable the microphone toggle on the client side.
 

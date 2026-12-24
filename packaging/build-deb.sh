@@ -79,7 +79,7 @@ done
 install_file 0644 "$ROOT/scripts/xfce4-screensaver.xml" /usr/share/uuyc/xfconf/xfce4-screensaver.xml
 install_file 0644 "$ROOT/scripts/xfce4-power-manager.xml" /usr/share/uuyc/xfconf/xfce4-power-manager.xml
 
-install_file 0755 "$ROOT/install-uuremote-native.sh" /usr/share/uuyc/install-uuremote-native.sh
+install_file 0755 "$ROOT/install.sh" /usr/share/uuyc/install.sh
 
 echo "[2/5] icons"
 for size in 48 128 256; do
@@ -121,7 +121,7 @@ Description: uuyc Linux - UU Remote host with phone/QR login
  display guards, the audio/mic setup and the video quality tuning.
  .
  The upstream uuremote-server binary comes from its own release package;
- run /usr/share/uuyc/install-uuremote-native.sh once to fetch it.
+ run /usr/share/uuyc/install.sh --host-only once to fetch it.
 EOF
 
 echo "[4/5] maintainer scripts"
@@ -214,7 +214,7 @@ if ! command -v uuremote-server >/dev/null 2>&1; then
 uuyc Linux terpasang, tetapi binary host uuremote-server belum ada.
 Jalankan sekali (butuh internet):
 
-  sudo /usr/share/uuyc/install-uuremote-native.sh
+  sudo /usr/share/uuyc/install.sh --host-only
 
 Lalu login akun:
 

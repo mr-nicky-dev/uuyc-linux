@@ -110,7 +110,7 @@ cmd_login_phone() {
   local cc="${1:-}" num="${2:-}" code="" helper
   helper="$(phone_helper)"
   if [[ ! -x "$helper" && ! -f "$helper" ]]; then
-    echo "error: helper '$helper' tidak ada (pasang: sudo ./install-all.sh)" >&2
+    echo "error: helper '$helper' tidak ada (pasang: sudo ./install.sh)" >&2
     return 1
   fi
   if [[ -z "$cc" ]]; then
@@ -336,7 +336,7 @@ cmd_check() {
   local helper
   helper="$(phone_helper)"
   if [[ -z "$helper" || ! -e "$helper" ]]; then
-    echo "error: helper '$helper' tidak ada (pasang: sudo ./install-all.sh)" >&2
+    echo "error: helper '$helper' tidak ada (pasang: sudo ./install.sh)" >&2
     return 1
   fi
   as_user "$helper" check
@@ -347,7 +347,7 @@ cmd_devices() {
   local helper
   helper="$(phone_helper)"
   if [[ -z "$helper" || ! -e "$helper" ]]; then
-    echo "error: helper '$helper' tidak ada (pasang: sudo ./install-all.sh)" >&2
+    echo "error: helper '$helper' tidak ada (pasang: sudo ./install.sh)" >&2
     return 1
   fi
   as_user "$helper" devices
@@ -397,7 +397,7 @@ cmd_tune() {
   esac
 
   if [[ "$mode" == "on" ]]; then
-    src="$(tune_source)" || { echo "error: file quality.conf tidak ada (pasang: sudo ./install-all.sh)" >&2; return 1; }
+    src="$(tune_source)" || { echo "error: file quality.conf tidak ada (pasang: sudo ./install.sh)" >&2; return 1; }
     if ! as_user install -D -m 0644 "$src" "$conf"; then
       echo "error: tidak bisa memasang konfigurasi tuning untuk '$TARGET_USER'." >&2
       return 1
@@ -467,7 +467,7 @@ cmd_overlay() {
         return 0
       fi
       if [[ ! -e "$o" ]]; then
-        echo "error: '$o' tidak ada (pasang: sudo ./install-all.sh)" >&2
+        echo "error: '$o' tidak ada (pasang: sudo ./install.sh)" >&2
         return 1
       fi
       local disp
@@ -529,7 +529,7 @@ cmd_activity() {
     a="$self_dir/uuyc-activity"
   fi
   if [[ ! -e "$a" ]]; then
-    echo "error: '$a' tidak ada (pasang: sudo ./install-all.sh)" >&2
+    echo "error: '$a' tidak ada (pasang: sudo ./install.sh)" >&2
     return 1
   fi
   UU_TARGET_USER="$TARGET_USER" bash "$a"
@@ -545,7 +545,7 @@ cmd_app() {
     g="$self_dir/uuyc-gui.py"
   fi
   if [[ ! -e "$g" ]]; then
-    echo "error: '$g' tidak ada (pasang: sudo ./install-all.sh)" >&2
+    echo "error: '$g' tidak ada (pasang: sudo ./install.sh)" >&2
     return 1
   fi
   as_user python3 "$g"

@@ -1,0 +1,47 @@
+{
+  "skills": {
+    "bash-scripting": {
+      "commit": "b1f2faafe4493431ea42b85ca1172bef8d63f47f",
+      "computedHash": "3a4bc28446232a3e90e77bb6314fdd971f078205091d52b825dc4089920d2df9",
+      "skillPath": "skills/bash-scripting/SKILL.md",
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github"
+    },
+    "debian-packaging": {
+      "commit": "02e6a366e40068edabacc5dae13dddb2c03fa216",
+      "computedHash": "1e3f9cf5209b6f3d47758aa7614974ea6e9e84be8993cb60803414215c0ff5e0",
+      "skillPath": "skills/debian-packaging/SKILL.md",
+      "source": "cosgroveb/debian-packaging-agent-skill",
+      "sourceType": "github"
+    },
+    "gtk-ui-ux-engineer": {
+      "commit": "aa541e7066fcea4d054540410ddbeb44e165556b",
+      "computedHash": "0f4ee0471bc80759c6aa8befae1ad01187d9c59cfaa9b40c3b47ea554c17f19b",
+      "skillPath": "skills/gtk-ui-ux-engineer/SKILL.md",
+      "source": "gotar/opencode-config",
+      "sourceType": "github"
+    },
+    "linux-troubleshooting": {
+      "commit": "b1f2faafe4493431ea42b85ca1172bef8d63f47f",
+      "computedHash": "7031c0bcba20978a57d6d1d14d16d79ccf283dea1dac0d1ec0a03de4c9305b9a",
+      "skillPath": "skills/linux-troubleshooting/SKILL.md",
+      "source": "sickn33/agentic-awesome-skills",
+      "sourceType": "github"
+    },
+    "shellcheck-configuration": {
+      "commit": "dcc9d9131f7005a1b21e215919c591c916f7900f",
+      "computedHash": "e4a65482cd932438bf6d98cc404814ad3cb8e21b13ad3589215489db1bd9df63",
+      "skillPath": "plugins/shell-scripting/skills/shellcheck-configuration/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "systemd-services": {
+      "commit": "0365f57a079b1332f95cf26e31dd2d5332a8399f",
+      "computedHash": "8a38c095d7924371a846ebb5bfabd826326d0d90576d5a8520f8d0387fc6d8b5",
+      "skillPath": "infrastructure/servers/systemd-services/SKILL.md",
+      "source": "BagelHole/DevOps-Security-Agent-Skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
