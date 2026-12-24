@@ -42,14 +42,22 @@ chown -R "$USER_NAME": "$CFG" 2>/dev/null || true
 UID_NUM="$(id -u "$USER_NAME" 2>/dev/null || true)"
 BUS="/run/user/$UID_NUM/bus"
 if [ -n "$UID_NUM" ] && [ -S "$BUS" ] && pgrep -u "$USER_NAME" -x xfwm4 >/dev/null 2>&1; then
-  for cmd in \
-    "xfconf-query -c xsettings -p /Net/ThemeName -s Kali-Dark" \
-    "xfconf-query -c xsettings -p /Net/IconThemeName -s Flat-Remix-Blue-Dark" \
-    "xfconf-query -c xfwm4 -p /general/theme -s Kali-Dark"; do
+  as_user_xf() {
     runuser -u "$USER_NAME" -- env \
-      DISPLAY=:0 XAUTHORITY="$HOME_DIR/.Xauthority" \
-      DBUS_SESSION_BUS_ADDRESS="unix:path=$BUS" \
-      sh -c "$cmd" >/dev/null 2>&1 || true
-  done
+      DISPLAY=":${1:-0}" XAUTHORITY="$HOME_DIR/.Xauthority" \
+      DBUS_SESSION_BUS_ADDRESS="unix:path=$BUS" "$@" >/dev/null 2>&1 || true
+  }
+  as_user_xf xfconf-query -c xsettings -p /Net/ThemeName -s Kali-Dark
+  as_user_xf xfconf-query -c xsettings -p /Net/IconThemeName -s Flat-Remix-Blue-Dark
+  as_user_xf xfconf-query -c xfwm4 -p /general/theme -s Kali-Dark
+  # Wallpaper: replace any remaining win11 image path in the live config.
+  runuser -u "$USER_NAME" -- env \
+    DISPLAY=:0 XAUTHORITY="$HOME_DIR/.Xauthority" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=$BUS" \
+    sh -c 'for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E "image-path$|last-image$"); do
+      v=$(xfconf-query -c xfce4-desktop -p "$p" 2>/dev/null || true)
+      case "$v" in *win11*) xfconf-query -c xfce4-desktop -p "$p" -s /usr/share/backgrounds/kali-16x9/default ;; esac
+    done' >/dev/null 2>&1 || true
+  as_user_xf xfconf-query -c xfce4-panel -p /plugins/plugin-1/button-icon -s kali-panel-menu
 fi
 exit 0
