@@ -2,7 +2,18 @@
 # uuyc-activity: quick read-only snapshot of activity on this PC.
 set -u
 
-HOST_USER="${UU_TARGET_USER:-kali}"
+if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
+  HOST_USER="${UU_TARGET_USER:-${SUDO_USER:-}}"
+else
+  HOST_USER="$(id -un)"
+fi
+if [[ -z "$HOST_USER" || "$HOST_USER" == "root" ]]; then
+  HOST_USER="$(who 2>/dev/null | awk 'NR==1 {print $1}')"
+fi
+if [[ -z "$HOST_USER" ]]; then
+  HOST_USER="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 && $6 ~ /^\/home\// {print $1; exit}')"
+fi
+[ -n "$HOST_USER" ] || HOST_USER="$(id -un)"
 LINES="${UU_ACTIVITY_LINES:-15}"
 
 sec() { printf '\n=== %s ===\n' "$1"; }

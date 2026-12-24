@@ -42,6 +42,9 @@ for f in uuyc uuyc-gui.py uuyc-login-phone.py uuyc-rename-window.py \
   esac
   install_file 0755 "$ROOT/scripts/$f" "$target"
 done
+# Anime Sakura theme files (hypr, waybar, wofi, kitty, mako, wallpapers, xfce CSS)
+install -d "$D/usr/share/uuyc/themes/anime-sakura"
+cp -a "$ROOT/themes/anime-sakura/." "$D/usr/share/uuyc/themes/anime-sakura/"
 install_file 0755 "$ROOT/scripts/lightdm-xvfb" /usr/local/sbin/lightdm-xvfb
 install_file 0755 "$ROOT/scripts/uu-session-defaults" /usr/local/bin/uu-session-defaults
 install_file 0755 "$ROOT/scripts/uuyc-ffmpeg" /usr/local/lib/uuyc/ffmpeg

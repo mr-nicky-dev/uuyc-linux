@@ -3,7 +3,7 @@
 # Works from an XFCE autostart (normal user) and from sudo (drops to $SUDO_USER).
 set -euo pipefail
 
-RUN_USER="${SUDO_USER:-${USER:-kali}}"
+RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 
 # If started as root by hand, re-run as the desktop user with its env.
 if [[ ${EUID:-$(id -u)} -eq 0 && "$RUN_USER" != "root" && -z "${UU_NO_COMPOSITING_CHILD:-}" ]]; then

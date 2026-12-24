@@ -8,7 +8,7 @@ COUNT="${2:-200}"
 DISPLAY_NAME="${DISPLAY:-$(/usr/local/bin/uuyc status 2>/dev/null | awk -F': ' '/display host/{print $2}' | awk '{print $1}')}"
 DISPLAY_NAME="${DISPLAY_NAME:-:0}"
 export DISPLAY="$DISPLAY_NAME"
-export XAUTHORITY="${XAUTHORITY:-/home/kali/.Xauthority}"
+export XAUTHORITY="${XAUTHORITY:-${HOME:-/home/$(id -un)}/.Xauthority}"
 
 if ! command -v xdotool >/dev/null 2>&1; then
   echo "error: xdotool tidak ada. Pasang: sudo apt-get install -y xdotool" >&2

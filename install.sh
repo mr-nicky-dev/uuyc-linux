@@ -76,7 +76,7 @@ if [[ ! -f "$HERE/scripts/uuyc" && "$HERE" != "/usr/share/uuyc" ]]; then
     if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
       if command -v sudo >/dev/null 2>&1; then
         sudo env UU_REMOTE_VERSION="$VER" \
-          UU_TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-kali}}" \
+          UU_TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-}}" \
           UU_ENABLE_HYPRLAND="${UU_ENABLE_HYPRLAND:-0}" \
           bash "$DIR/install.sh" "$@"
         exit $?
@@ -93,7 +93,7 @@ fi
 if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   if [[ -n "$SELF_SRC" && -f "$SELF_SRC" ]] && command -v sudo >/dev/null 2>&1; then
     exec sudo env UU_REMOTE_VERSION="$VER" \
-      UU_TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-kali}}" \
+      UU_TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-}}" \
       UU_ENABLE_HYPRLAND="${UU_ENABLE_HYPRLAND:-0}" \
       bash "$SELF_SRC" "$@"
   fi
@@ -101,7 +101,19 @@ if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
   exit 1
 fi
 
-TARGET_USER="${SUDO_USER:-${UU_TARGET_USER:-kali}}"
+if [[ -n "${UU_TARGET_USER:-}" ]]; then
+  TARGET_USER="$UU_TARGET_USER"
+elif [[ -n "${SUDO_USER:-}" && "$SUDO_USER" != "root" ]]; then
+  TARGET_USER="$SUDO_USER"
+elif [[ ${EUID:-$(id -u)} -ne 0 ]]; then
+  TARGET_USER="$(id -un)"
+else
+  TARGET_USER="$(who 2>/dev/null | awk 'NR==1 {print $1}')"
+  if [[ -z "$TARGET_USER" ]]; then
+    TARGET_USER="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 && $6 ~ /^\/home\// {print $1; exit}')"
+  fi
+  [[ -n "$TARGET_USER" ]] || TARGET_USER=kali
+fi
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 TARGET_UID="$(id -u "$TARGET_USER")"
 if [[ -z "${TARGET_HOME:-}" ]]; then

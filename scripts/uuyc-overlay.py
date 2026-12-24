@@ -169,9 +169,11 @@ class Overlay(Gtk.Window):
         GLib.idle_add(self._place_now, geom)
 
     def _place_now(self, geom):
-        # top-left corner
-        x = geom.x + 12
-        y = geom.y + 12
+        # Top-right, just below the top panel, so it does not cover desktop
+        # icons (left) or the panel clock/tray (top right).
+        w = max(self.get_allocated_width(), 1)
+        x = geom.x + geom.width - w - 16
+        y = geom.y + 48
         self.move(max(geom.x, x), max(geom.y, y))
         return False
 

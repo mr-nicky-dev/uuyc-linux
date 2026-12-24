@@ -1,6 +1,6 @@
 #!/bin/sh
 # Apply an XFCE look preset for uuyc Linux.
-# Usage: uu-set-theme <kali|win11> [user]
+# Usage: uu-set-theme <kali|win11|anime> [user]
 #   kali  - Kali Linux default (Kali-Dark, Flat-Remix-Blue-Dark, Kali wallpaper,
 #           panel on top, Kali menu icon)
 #   win11 - Windows 11 look (Win11-Dark, Win11-dark icons, win11 wallpaper,
@@ -8,7 +8,22 @@
 set -u
 
 THEME="${1:-kali}"
-USER_NAME="${2:-${SUDO_USER:-${UU_TARGET_USER:-kali}}}"
+if [ -n "${2:-}" ]; then
+  USER_NAME="$2"
+elif [ "$(id -u)" -ne 0 ]; then
+  USER_NAME="$(id -un)"
+elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+  USER_NAME="$SUDO_USER"
+elif [ -n "${UU_TARGET_USER:-}" ]; then
+  USER_NAME="$UU_TARGET_USER"
+else
+  USER_NAME="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 && $6 ~ /^\/home\// {print $1; exit}')"
+  [ -n "$USER_NAME" ] || USER_NAME=kali
+fi
+if [ "$(id -u)" -ne 0 ] && [ "$USER_NAME" != "$(id -un)" ]; then
+  echo "error: hanya root yang bisa mengganti tema user lain ('$USER_NAME')" >&2
+  exit 1
+fi
 HOME_DIR="$(getent passwd "$USER_NAME" 2>/dev/null | cut -d: -f6)"
 [ -n "$HOME_DIR" ] || { echo "error: user '$USER_NAME' not found" >&2; exit 1; }
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -60,9 +75,22 @@ GTK
     ins "$THEME_DIR/xfce/gtk.css" "$CFG_HOME/gtk-3.0/gtk.css"
     ins "$THEME_DIR/xfce/gtk.css" "$CFG_HOME/gtk-4.0/gtk.css"
   fi
+  # Floating panel geometry (90% width, centred) for the current screen.
+  SW=$(runuser -u "$USER_NAME" -- env DISPLAY=:0 XAUTHORITY="$HOME_DIR/.Xauthority" \
+    xdpyinfo 2>/dev/null | awk '/dimensions:/ {split($2,a,"x"); print a[1]; exit}')
+  [ -n "$SW" ] || SW=1364
+  PW=$((SW * 90 / 100))
+  PX=$(((SW - PW) / 2))
+  install -d -o "$USER_NAME" -g "$USER_NAME" -m 0755 "$HOME_DIR/.config/xfce4"
+  PHELPER="$(command -v uu-anime-panel-bg 2>/dev/null || echo "$SCRIPT_DIR/uu-anime-panel-bg")"
+  if [ -x "$PHELPER" ]; then
+    runuser -u "$USER_NAME" -- env HOME="$HOME_DIR" DISPLAY=:0 XAUTHORITY="$HOME_DIR/.Xauthority" \
+      "$PHELPER" "$CFG_HOME/hypr/wallpapers/01-sakura-dusk.png" \
+      "$HOME_DIR/.config/xfce4/panel-glass.png" >/dev/null 2>&1 || true
+  fi
   chown -R "$USER_NAME": "$CFG_HOME/hypr" "$CFG_HOME/waybar" "$CFG_HOME/wofi" \
     "$CFG_HOME/kitty" "$CFG_HOME/mako" "$CFG_HOME/gtk-3.0" "$CFG_HOME/gtk-4.0" \
-    "$HOME_DIR/Pictures/Screenshots" 2>/dev/null || true
+    "$HOME_DIR/Pictures/Screenshots" "$HOME_DIR/.config/xfce4" 2>/dev/null || true
   echo "Tema anime (Sakura) dipasang untuk Hyprland."
   ANIME=1
 fi
@@ -92,7 +120,7 @@ case "$THEME" in
     START_ICON="/usr/share/pixmaps/windows11-start.png"
     ;;
   *)
-    echo "Pakai: uu-set-theme kali|win11 [user]" >&2
+    echo "Pakai: uu-set-theme kali|win11|anime [user]" >&2
     exit 2
     ;;
 esac
@@ -129,15 +157,40 @@ if [ -f "$CFG/xfce4-desktop.xml" ]; then
     "$CFG/xfce4-desktop.xml"
 fi
 
-# Panel: position (top/bottom) and start button icon.
+# Panel: position (top/bottom), floating glass bar (anime) and start icon.
 if [ -f "$CFG/xfce4-panel.xml" ]; then
   sed -i -E \
     -e "s|(<property name=\"position\" type=\"string\" value=\")[^\"]*|\1$PANEL_POS|" \
     -e "s|(<property name=\"button-icon\"[^>]*value=\")[^\"]*|\1$START_ICON|" \
     "$CFG/xfce4-panel.xml"
+  if [ "${ANIME:-0}" = 1 ]; then
+    sed -i -E \
+      -e "s|(<property name=\"position\" type=\"string\" value=\")[^\"]*|\1p=9;x=$PX;y=0|" \
+      -e "s|(<property name=\"length\" type=\"uint\" value=\")[^\"]*|\190|" \
+      -e "s|(<property name=\"position-locked\" type=\"bool\" value=\")[^\"]*|\1false|" \
+      -e "s|(<property name=\"background-style\" type=\"int\" value=\")[^\"]*|\12|" \
+      "$CFG/xfce4-panel.xml"
+    awk -v img="$HOME_DIR/.config/xfce4/panel-glass.png" '
+      /name="background-image"/ { next }
+      { print }
+      /name="background-style"/ {
+        print "      <property name=\"background-image\" type=\"string\" value=\"" img "\"/>"
+      }
+    ' "$CFG/xfce4-panel.xml" > "$CFG/xfce4-panel.xml.tmp" && mv "$CFG/xfce4-panel.xml.tmp" "$CFG/xfce4-panel.xml"
+  else
+    sed -i -E \
+      -e "/name=\"background-image\"/d" \
+      -e "s|(<property name=\"length\" type=\"uint\" value=\")[^\"]*|\1100|" \
+      -e "s|(<property name=\"position-locked\" type=\"bool\" value=\")[^\"]*|\1true|" \
+      -e "s|(<property name=\"background-style\" type=\"int\" value=\")[^\"]*|\10|" \
+      "$CFG/xfce4-panel.xml"
+  fi
 fi
 
 chown -R "$USER_NAME": "$CFG" 2>/dev/null || true
+
+# Remove the old Win11 xcompmgr autostart; it adds latency and glitches.
+rm -f "$HOME_DIR/.config/autostart/xcompmgr.desktop" 2>/dev/null || true
 
 # Apply now when the user has a running XFCE session (best effort).
 UID_NUM="$(id -u "$USER_NAME" 2>/dev/null || true)"

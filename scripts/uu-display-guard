@@ -8,7 +8,19 @@
 # display is no longer answerable. LightDM may allocate :1 or another display.
 set -u
 
-TARGET_USER="${UU_TARGET_USER:-kali}"
+TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-}}"
+if [ -z "$TARGET_USER" ] || [ "$TARGET_USER" = "root" ]; then
+  for f in /home/*/.config/uuyc/display.env; do
+    [ -f "$f" ] || continue
+    TARGET_USER="${f#/home/}"
+    TARGET_USER="${TARGET_USER%%/*}"
+    break
+  done
+fi
+if [ -z "$TARGET_USER" ] || [ "$TARGET_USER" = "root" ]; then
+  TARGET_USER="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 && $6 ~ /^\/home\// {print $1; exit}')"
+fi
+[ -n "$TARGET_USER" ] || TARGET_USER="$(id -un)"
 TARGET_HOME="$(getent passwd "$TARGET_USER" 2>/dev/null | cut -d: -f6)"
 TARGET_HOME="${TARGET_HOME:-/home/$TARGET_USER}"
 FILE="$TARGET_HOME/.config/uuyc/display.env"

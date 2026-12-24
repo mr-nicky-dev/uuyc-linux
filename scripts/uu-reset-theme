@@ -5,7 +5,18 @@
 # Usage: uu-reset-theme [user]
 set -u
 
-USER_NAME="${1:-${SUDO_USER:-${UU_TARGET_USER:-kali}}}"
+if [ -n "${1:-}" ]; then
+  USER_NAME="$1"
+elif [ "$(id -u)" -ne 0 ]; then
+  USER_NAME="$(id -un)"
+elif [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+  USER_NAME="$SUDO_USER"
+elif [ -n "${UU_TARGET_USER:-}" ]; then
+  USER_NAME="$UU_TARGET_USER"
+else
+  USER_NAME="$(getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 && $6 ~ /^\/home\// {print $1; exit}')"
+  [ -n "$USER_NAME" ] || USER_NAME=kali
+fi
 HOME_DIR="$(getent passwd "$USER_NAME" 2>/dev/null | cut -d: -f6)"
 [ -n "$HOME_DIR" ] || exit 1
 
