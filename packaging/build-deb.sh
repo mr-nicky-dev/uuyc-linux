@@ -57,6 +57,7 @@ install -d "$D/etc/systemd/user/default.target.wants"
 ln -s ../uuremote-native.service "$D/etc/systemd/user/default.target.wants/uuremote-native.service"
 
 install_file 0644 "$ROOT/scripts/uu-greeter-on-top.service" /etc/systemd/system/uu-greeter-on-top.service
+install_file 0644 "$ROOT/scripts/uu-xvfb.service" /etc/systemd/system/uu-xvfb.service
 # The guard needs a user name; postinst fills the template.
 install_file 0644 "$ROOT/scripts/uu-display-guard.service" /usr/share/uuyc/uu-display-guard.service.tmpl
 # Polkit rule template: allow target user to reboot/poweroff from UU client.
@@ -172,6 +173,7 @@ if [ -n "$USER_NAME" ]; then
   fi
 fi
 
+systemctl enable uu-xvfb.service >/dev/null 2>&1 || true
 systemctl enable --now uu-greeter-on-top.service >/dev/null 2>&1 || true
 if [ -n "$USER_NAME" ]; then
   systemctl enable --now uu-display-guard.service >/dev/null 2>&1 || true
@@ -237,6 +239,7 @@ cat > "$D/DEBIAN/prerm" <<'PRERM'
 #!/bin/sh
 set -u
 if [ "$1" = remove ] || [ "$1" = purge ]; then
+  systemctl disable --now uu-xvfb.service >/dev/null 2>&1 || true
   systemctl disable --now uu-greeter-on-top.service >/dev/null 2>&1 || true
   systemctl disable --now uu-display-guard.service >/dev/null 2>&1 || true
 fi

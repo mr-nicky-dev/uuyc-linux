@@ -1,8 +1,14 @@
 #!/bin/sh
-# LightDM xserver-command wrapper: headless Xvfb for UU Remote capture.
-# LightDM passes Xorg-style args (display, -seat, -auth, vt, ...); Xvfb
-# rejects most of them. Extract the requested display number and start a
-# fixed virtual display there.
+# LightDM xserver-command wrapper for UU Remote capture.
+#
+# The persistent Xvfb :0 (uu-xvfb.service, started with -nolock so LightDM
+# still assigns :0) stays alive across logout/login. LightDM thinks it owns
+# the X server, but it only controls this small wrapper process:
+#   - if the shared Xvfb socket exists, report ready to LightDM and idle;
+#   - otherwise start a private Xvfb (old behavior).
+# When LightDM stops its display server at logout, the shared Xvfb is not
+# killed, so the UU host keeps capturing :0 and the client stays connected
+# while the greeter (user list) appears.
 set -eu
 
 DISPLAY_NUM=":0"
@@ -14,5 +20,23 @@ for arg in "$@"; do
       ;;
   esac
 done
+num="${DISPLAY_NUM#:}"
+sock="/tmp/.X11-unix/X$num"
+
+i=0
+while [ ! -S "$sock" ] && [ "$i" -lt 50 ]; do
+  i=$((i + 1))
+  sleep 0.1
+done
+
+if [ -S "$sock" ]; then
+  # Tell LightDM the X server is ready (the X server normally sends SIGUSR1
+  # to its parent). Then stay alive until LightDM stops this instance.
+  kill -USR1 "$PPID" 2>/dev/null || true
+  trap 'exit 0' TERM INT HUP
+  while :; do
+    sleep 1
+  done
+fi
 
 exec /usr/bin/Xvfb "$DISPLAY_NUM" -screen 0 1364x768x24 -ac -nolisten tcp

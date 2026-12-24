@@ -366,6 +366,7 @@ install -o root -g root -m 0755 "$HERE/scripts/uu-wait-x11" /usr/local/bin/uu-wa
 # after logout (no window manager there). Keep the greeter on top.
 install -o root -g root -m 0755 "$HERE/scripts/uu-greeter-on-top.sh" /usr/local/bin/uu-greeter-on-top
 install -o root -g root -m 0644 "$HERE/scripts/uu-greeter-on-top.service" /etc/systemd/system/uu-greeter-on-top.service
+install -o root -g root -m 0644 "$HERE/scripts/uu-xvfb.service" /etc/systemd/system/uu-xvfb.service
 
 echo "[5/8] UU host service (user=$TARGET_USER, capture :0, mic+audio on)"
 install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 \
@@ -491,6 +492,16 @@ if [[ "$CUR_HOST" == "kali" || "$CUR_HOST" == "localhost" || -z "$CUR_HOST" ]]; 
   HOSTNAME_CHANGED=1
 fi
 systemctl reset-failed lightdm >/dev/null 2>&1 || true
+# Persistent Xvfb :0 (uu-xvfb.service) survives logout/login, so LightDM's
+# greeter/session switches do not kill the display the UU host captures.
+systemctl enable uu-xvfb.service >/dev/null 2>&1 || true
+systemctl stop lightdm >/dev/null 2>&1 || true
+systemctl reset-failed uu-xvfb.service >/dev/null 2>&1 || true
+systemctl restart uu-xvfb.service >/dev/null 2>&1 || systemctl start uu-xvfb.service || true
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  [[ -S /tmp/.X11-unix/X0 ]] && break
+  sleep 0.25
+done
 systemctl enable --now lightdm >/dev/null 2>&1 || systemctl restart lightdm
 if [[ "${HOSTNAME_CHANGED:-0}" == 1 ]]; then
   systemctl restart lightdm >/dev/null 2>&1 || true

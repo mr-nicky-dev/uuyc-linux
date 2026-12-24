@@ -589,6 +589,28 @@ cmd_shutdown() {
   fi
 }
 
+# Tampilkan log service host (journal user).
+#   uuyc logs [jumlah] [--errors]   (default 120 baris)
+cmd_logs() {
+  local mode="all" n="120"
+  for a in "$@"; do
+    case "$a" in
+      --errors|-e) mode="errors" ;;
+      --all|-a) mode="all" ;;
+      ''|*[!0-9]*) echo "error: argumen tidak dikenal: $a" >&2; return 1 ;;
+      *) n="$a" ;;
+    esac
+  done
+  local out
+  out="$(as_user journalctl --user -u "$UNIT" -n "$n" --no-pager 2>&1 || true)"
+  if [[ "$mode" == "errors" ]]; then
+    printf '%s\n' "$out" | grep -iE 'error|warn|fail|unable|unavailable|panic|denied|timeout' \
+      || echo "(tidak ada error/warning di log host)"
+  else
+    printf '%s\n' "$out"
+  fi
+}
+
 usage() {
   cat <<EOF
 Usage: uuyc <command>
@@ -607,6 +629,7 @@ Commands:
   display   Pindahkan host ke layar tertentu (contoh: uuyc display :0)
   start     Start host (butuh display :0)
   restart   Restart service host
+  logs [n] [--errors]  Tampilkan log host (journal); --errors hanya error/warning
   activity  Cek seluruh aktivitas PC (sesi, CPU/RAM, jaringan, UU host)
   diag      Kumpulkan info diagnosa (status/log/audio/display)
   overlay   Overlay layar pojok kanan atas (FPS/load): on|off|status
@@ -635,6 +658,7 @@ case "${1:-}" in
   display) shift; cmd_display "${1:-}" ;;
   start) start_host ;;
   restart) cmd_restart ;;
+  logs|log) shift; cmd_logs "$@" ;;
   activity|monitor|cek) cmd_activity ;;
   diag|diagnostic|debuglog) cmd_diag ;;
   overlay) shift; cmd_overlay "${1:-on}" ;;

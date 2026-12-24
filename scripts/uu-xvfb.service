@@ -1,0 +1,13 @@
+[Unit]
+Description=Persistent Xvfb :0 for uuyc Linux (login screen + desktop)
+Before=lightdm.service
+After=systemd-user-sessions.service remote-fs.target
+Conflicts=shutdown.target
+
+[Service]
+ExecStart=/usr/bin/Xvfb :0 -screen 0 1364x768x24 -ac -nolisten tcp -nolock
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
