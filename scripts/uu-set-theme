@@ -1,0 +1,102 @@
+#!/bin/sh
+# Apply an XFCE look preset for uuyc Linux.
+# Usage: uu-set-theme <kali|win11> [user]
+#   kali  - Kali Linux default (Kali-Dark, Flat-Remix-Blue-Dark, Kali wallpaper,
+#           panel on top, Kali menu icon)
+#   win11 - Windows 11 look (Win11-Dark, Win11-dark icons, win11 wallpaper,
+#           panel at bottom, Windows 11 menu icon)
+set -u
+
+THEME="${1:-kali}"
+USER_NAME="${2:-${SUDO_USER:-${UU_TARGET_USER:-kali}}}"
+HOME_DIR="$(getent passwd "$USER_NAME" 2>/dev/null | cut -d: -f6)"
+[ -n "$HOME_DIR" ] || { echo "error: user '$USER_NAME' not found" >&2; exit 1; }
+
+case "$THEME" in
+  kali|kali-linux|default)
+    THEME_NAME="Kali-Dark"
+    ICON_NAME="Flat-Remix-Blue-Dark"
+    WALL="/usr/share/backgrounds/kali-16x9/default"
+    PANEL_POS="p=6;x=0;y=0"
+    START_ICON="kali-panel-menu"
+    ;;
+  win11|windows11|windows-11|windows)
+    THEME_NAME="Win11-Dark"
+    ICON_NAME="Win11-dark"
+    WALL="/usr/share/backgrounds/win11-bloom-dark.jpg"
+    PANEL_POS="p=12;x=0;y=0"
+    START_ICON="/usr/share/pixmaps/windows11-start.png"
+    ;;
+  *)
+    echo "Pakai: uu-set-theme kali|win11 [user]" >&2
+    exit 2
+    ;;
+esac
+
+if [ ! -d "/usr/share/themes/$THEME_NAME" ]; then
+  echo "error: tema '$THEME_NAME' tidak terpasang di /usr/share/themes" >&2
+  exit 1
+fi
+
+CFG="$HOME_DIR/.config/xfce4/xfconf/xfce-perchannel-xml"
+SYS="/etc/xdg/xfce4/xfconf/xfce-perchannel-xml"
+mkdir -p "$CFG" || exit 1
+
+# Make sure the base files exist before editing.
+for f in xsettings.xml xfwm4.xml; do
+  [ -f "$CFG/$f" ] || { [ -f "$SYS/$f" ] && cp -f "$SYS/$f" "$CFG/$f"; }
+done
+
+# Theme + icons (xsettings), window decorations (xfwm4).
+if [ -f "$CFG/xsettings.xml" ]; then
+  sed -i -E \
+    -e "s|(<property name=\"ThemeName\"[^>]*value=\")[^\"]*|\1$THEME_NAME|" \
+    -e "s|(<property name=\"IconThemeName\"[^>]*value=\")[^\"]*|\1$ICON_NAME|" \
+    "$CFG/xsettings.xml"
+fi
+if [ -f "$CFG/xfwm4.xml" ]; then
+  sed -i -E "s|(<property name=\"theme\"[^>]*value=\")[^\"]*|\1$THEME_NAME|" "$CFG/xfwm4.xml"
+fi
+
+# Wallpaper: replace every image-path / last-image value.
+if [ -f "$CFG/xfce4-desktop.xml" ]; then
+  sed -i -E "/(name=\"(image-path|last-image)\")/ s|value=\"[^\"]*\"|value=\"$WALL\"|" \
+    "$CFG/xfce4-desktop.xml"
+fi
+
+# Panel: position (top/bottom) and start button icon.
+if [ -f "$CFG/xfce4-panel.xml" ]; then
+  sed -i -E \
+    -e "s|(<property name=\"position\" type=\"string\" value=\")[^\"]*|\1$PANEL_POS|" \
+    -e "s|(<property name=\"button-icon\"[^>]*value=\")[^\"]*|\1$START_ICON|" \
+    "$CFG/xfce4-panel.xml"
+fi
+
+chown -R "$USER_NAME": "$CFG" 2>/dev/null || true
+
+# Apply now when the user has a running XFCE session (best effort).
+UID_NUM="$(id -u "$USER_NAME" 2>/dev/null || true)"
+BUS="/run/user/$UID_NUM/bus"
+if [ -n "$UID_NUM" ] && [ -S "$BUS" ] && pgrep -u "$USER_NAME" -x xfwm4 >/dev/null 2>&1; then
+  as_user_xf() {
+    if [ "$(id -un)" = "$USER_NAME" ]; then
+      env DISPLAY=:0 XAUTHORITY="$HOME_DIR/.Xauthority" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=$BUS" "$@" >/dev/null 2>&1 || true
+    else
+      runuser -u "$USER_NAME" -- env \
+        DISPLAY=:0 XAUTHORITY="$HOME_DIR/.Xauthority" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=$BUS" "$@" >/dev/null 2>&1 || true
+    fi
+  }
+  as_user_xf xfconf-query -c xsettings -p /Net/ThemeName -s "$THEME_NAME"
+  as_user_xf xfconf-query -c xsettings -p /Net/IconThemeName -s "$ICON_NAME"
+  as_user_xf xfconf-query -c xfwm4 -p /general/theme -s "$THEME_NAME"
+  as_user_xf xfconf-query -c xfce4-panel -p /panels/panel-1/position -s "$PANEL_POS"
+  as_user_xf xfconf-query -c xfce4-panel -p /plugins/plugin-1/button-icon -s "$START_ICON"
+  as_user_xf sh -c 'for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E "image-path$|last-image$"); do
+    xfconf-query -c xfce4-desktop -p "$p" -s "$1" || true
+  done' sh "$WALL"
+fi
+
+echo "Tema dipasang: $THEME ($THEME_NAME)."
+exit 0

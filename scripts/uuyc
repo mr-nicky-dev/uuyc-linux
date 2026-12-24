@@ -611,6 +611,41 @@ cmd_logs() {
   fi
 }
 
+# Ganti tema desktop (kali = default Kali Linux, win11 = Windows 11).
+cmd_thema() {
+  local choice="${1:-}" theme helper
+  helper="${UU_THEME_HELPER:-}"
+  if [[ -z "$helper" ]]; then
+    helper="$(command -v uu-set-theme 2>/dev/null || true)"
+    if [[ -z "$helper" ]]; then
+      local self_dir
+      self_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+      helper="$self_dir/uu-set-theme"
+    fi
+  fi
+  if [[ ! -f "$helper" ]]; then
+    echo "error: helper '$helper' tidak ada (pasang: sudo ./install.sh)" >&2
+    return 1
+  fi
+  if [[ -z "$choice" ]]; then
+    if [[ -t 0 ]]; then
+      echo "Pilih tema:"
+      echo "  1) Kali Linux (default)"
+      echo "  2) Windows 11"
+      read -r -p "Nomor [1]: " choice || true
+    else
+      echo "Pakai: uuyc thema kali|win11" >&2
+      return 1
+    fi
+  fi
+  case "${choice:-1}" in
+    1|kali|kali-linux|default) theme="kali" ;;
+    2|win11|windows11|windows-11|windows) theme="win11" ;;
+    *) echo "error: tema tidak dikenal: '$choice' (pilih: kali | win11)" >&2; return 1 ;;
+  esac
+  sh "$helper" "$theme" "$TARGET_USER"
+}
+
 usage() {
   cat <<EOF
 Usage: uuyc <command>
@@ -630,6 +665,7 @@ Commands:
   start     Start host (butuh display :0)
   restart   Restart service host
   logs [n] [--errors]  Tampilkan log host (journal); --errors hanya error/warning
+  thema [kali|win11]  Ganti tema desktop: Kali Linux (default) atau Windows 11
   activity  Cek seluruh aktivitas PC (sesi, CPU/RAM, jaringan, UU host)
   diag      Kumpulkan info diagnosa (status/log/audio/display)
   overlay   Overlay layar pojok kanan atas (FPS/load): on|off|status
@@ -659,6 +695,7 @@ case "${1:-}" in
   start) start_host ;;
   restart) cmd_restart ;;
   logs|log) shift; cmd_logs "$@" ;;
+  thema|tema|theme) shift; cmd_thema "${1:-}" ;;
   activity|monitor|cek) cmd_activity ;;
   diag|diagnostic|debuglog) cmd_diag ;;
   overlay) shift; cmd_overlay "${1:-on}" ;;
