@@ -1,0 +1,42 @@
+#!/bin/sh
+# Build a "liquid glass" background image for the floating XFCE anime panel.
+# The image is a frosted slice of the wallpaper placed where the panel sits,
+# so the floating bar looks translucent and rounded without a compositor.
+# Usage: uu-anime-panel-bg [wallpaper] [output]
+set -e
+
+WALL="${1:-}"
+OUT="${2:-$HOME/.config/xfce4/panel-glass.png}"
+[ -n "$WALL" ] || WALL="$HOME/.config/hypr/wallpapers/01-sakura-dusk.png"
+[ -f "$WALL" ] || exit 0
+
+if command -v magick >/dev/null 2>&1; then IMG=magick; else IMG=convert; fi
+
+# Screen size
+SW=$(xdpyinfo 2>/dev/null | awk '/dimensions:/ {split($2,a,"x"); print a[1]; exit}')
+SH=$(xdpyinfo 2>/dev/null | awk '/dimensions:/ {split($2,a,"x"); print a[2]; exit}')
+[ -n "$SW" ] || SW=1366
+[ -n "$SH" ] || SH=768
+
+PH=35
+PW=$((SW * 90 / 100))
+PX=$(((SW - PW) / 2))
+
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$(dirname "$OUT")"
+
+"$IMG" "$WALL" -resize "${SW}x${SH}^" -gravity center -extent "${SW}x${SH}" "$TMP/wp.png"
+"$IMG" "$TMP/wp.png" -crop "${PW}x${PH}+${PX}+0" +repage "$TMP/base.png"
+"$IMG" "$TMP/base.png" -blur 0x7 "$TMP/blur.png"
+"$IMG" "$TMP/blur.png" \
+  \( -size "${PW}x${PH}" gradient:'rgba(255,255,255,0.30)'-'rgba(255,255,255,0.02)' \) -compose over -composite \
+  \( -size "${PW}x${PH}" xc:'rgba(20,22,42,0.52)' \) -compose over -composite \
+  "$TMP/fill.png"
+"$IMG" -size "${PW}x${PH}" xc:none -fill white \
+  -draw "roundrectangle 0,0 $((PW-1)),$((PH-1)) 16,16" "$TMP/mask.png"
+"$IMG" "$TMP/fill.png" "$TMP/mask.png" -alpha off -compose CopyOpacity -composite "$TMP/glass.png"
+"$IMG" "$TMP/glass.png" -fill none -stroke 'rgba(255,160,205,0.90)' -strokewidth 1 \
+  -draw "roundrectangle 0.5,0.5 $((PW-1)).5,$((PH-1)).5 16,16" "$TMP/glass.png"
+# Composite the glass over the sharp wallpaper so the rounded corners blend in.
+"$IMG" "$TMP/base.png" "$TMP/glass.png" -compose over -composite "$OUT"

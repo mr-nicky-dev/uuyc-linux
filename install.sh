@@ -441,6 +441,7 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-power-m
 # present, reset xsettings/xfwm4, wallpaper, and panel start icon to Kali.
 install -o root -g root -m 0755 "$HERE/scripts/uu-reset-theme" /usr/local/bin/uu-reset-theme
 install -o root -g root -m 0755 "$HERE/scripts/uu-set-theme" /usr/local/bin/uu-set-theme
+install -o root -g root -m 0755 "$HERE/scripts/uu-anime-panel-bg" /usr/local/bin/uu-anime-panel-bg
 if grep -qiE 'Win11|windows11|win11-' \
     "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/"*.xml 2>/dev/null; then
   /usr/local/bin/uu-reset-theme "$TARGET_USER" >/dev/null 2>&1 || true

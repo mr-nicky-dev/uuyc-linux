@@ -30,7 +30,7 @@ echo "[1/5] files"
 for f in uuyc uuyc-gui.py uuyc-login-phone.py uuyc-rename-window.py \
          uu-host-run uu-display-guard uu-greeter-on-top.sh uu-wait-x11 \
          xfce-no-compositing.sh uu-follow-display uu-host-display-reset uuyc-activity uuyc-overlay.py uuyc-mousecheck \
-         uu-reset-theme uu-set-theme; do
+         uu-reset-theme uu-set-theme uu-anime-panel-bg; do
   case "$f" in
     uuyc-gui.py)          target=/usr/local/bin/uuyc-gui ;;
     uuyc-login-phone.py)  target=/usr/local/bin/uuyc-login-phone ;;
