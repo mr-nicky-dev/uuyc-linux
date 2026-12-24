@@ -29,6 +29,9 @@ fi
 if [ -f "$CFG/xfce4-panel.xml" ]; then
   sed -i 's|/usr/share/pixmaps/windows11-start.png|kali-panel-menu|g' \
     "$CFG/xfce4-panel.xml"
+  # Kali default panel is at the top (p=6); Windows 11 look puts it at the bottom.
+  sed -i 's|\(<property name="position" type="string" value="\)p=12;[^"]*|\1p=6;x=0;y=0|' \
+    "$CFG/xfce4-panel.xml"
 fi
 # Whisker menu defaults (button icon, search etc.) if a local copy exists.
 WRC="$HOME_DIR/.config/xfce4/whiskermenu/defaults.rc"
@@ -59,5 +62,6 @@ if [ -n "$UID_NUM" ] && [ -S "$BUS" ] && pgrep -u "$USER_NAME" -x xfwm4 >/dev/nu
       case "$v" in *win11*) xfconf-query -c xfce4-desktop -p "$p" -s /usr/share/backgrounds/kali-16x9/default ;; esac
     done' >/dev/null 2>&1 || true
   as_user_xf xfconf-query -c xfce4-panel -p /plugins/plugin-1/button-icon -s kali-panel-menu
+  as_user_xf xfconf-query -c xfce4-panel -p /panels/panel-1/position -s 'p=6;x=0;y=0'
 fi
 exit 0
