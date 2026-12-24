@@ -1,0 +1,55 @@
+#!/bin/sh
+# Reset the XFCE look to the Kali Linux default theme.
+# Removes Windows 11 overrides (Win11-Dark theme/icons, win11 wallpaper and
+# panel start icon) from a user's xfconf profile.
+# Usage: uu-reset-theme [user]
+set -u
+
+USER_NAME="${1:-${SUDO_USER:-${UU_TARGET_USER:-kali}}}"
+HOME_DIR="$(getent passwd "$USER_NAME" 2>/dev/null | cut -d: -f6)"
+[ -n "$HOME_DIR" ] || exit 1
+
+CFG="$HOME_DIR/.config/xfce4/xfconf/xfce-perchannel-xml"
+SYS="/etc/xdg/xfce4/xfconf/xfce-perchannel-xml"
+SYS_PANEL="/usr/share/kali-themes/etc/xdg/xfce4/panel/default.xml"
+mkdir -p "$CFG" || exit 1
+
+# Theme, icons, fonts (Kali-Dark + Flat-Remix-Blue-Dark) and window manager.
+for f in xsettings.xml xfwm4.xml; do
+  [ -f "$SYS/$f" ] && cp -f "$SYS/$f" "$CFG/$f"
+done
+
+# Wallpaper: replace a Win11 wallpaper with the Kali default.
+if [ -f "$CFG/xfce4-desktop.xml" ]; then
+  sed -i 's|/usr/share/backgrounds/win11-[^"]*|/usr/share/backgrounds/kali-16x9/default|g' \
+    "$CFG/xfce4-desktop.xml"
+fi
+
+# Panel start button: Kali icon instead of the Windows 11 start icon.
+if [ -f "$CFG/xfce4-panel.xml" ]; then
+  sed -i 's|/usr/share/pixmaps/windows11-start.png|kali-panel-menu|g' \
+    "$CFG/xfce4-panel.xml"
+fi
+# Whisker menu defaults (button icon, search etc.) if a local copy exists.
+WRC="$HOME_DIR/.config/xfce4/whiskermenu/defaults.rc"
+if [ -f "$WRC" ]; then
+  sed -i 's/^button-icon=.*/button-icon=kali-panel-menu/' "$WRC"
+fi
+
+chown -R "$USER_NAME": "$CFG" 2>/dev/null || true
+
+# Apply now when the user has a running XFCE session (best effort).
+UID_NUM="$(id -u "$USER_NAME" 2>/dev/null || true)"
+BUS="/run/user/$UID_NUM/bus"
+if [ -n "$UID_NUM" ] && [ -S "$BUS" ] && pgrep -u "$USER_NAME" -x xfwm4 >/dev/null 2>&1; then
+  for cmd in \
+    "xfconf-query -c xsettings -p /Net/ThemeName -s Kali-Dark" \
+    "xfconf-query -c xsettings -p /Net/IconThemeName -s Flat-Remix-Blue-Dark" \
+    "xfconf-query -c xfwm4 -p /general/theme -s Kali-Dark"; do
+    runuser -u "$USER_NAME" -- env \
+      DISPLAY=:0 XAUTHORITY="$HOME_DIR/.Xauthority" \
+      DBUS_SESSION_BUS_ADDRESS="unix:path=$BUS" \
+      sh -c "$cmd" >/dev/null 2>&1 || true
+  done
+fi
+exit 0

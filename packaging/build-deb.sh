@@ -29,7 +29,8 @@ install_file() { # mode  src  dst
 echo "[1/5] files"
 for f in uuyc uuyc-gui.py uuyc-login-phone.py uuyc-rename-window.py \
          uu-host-run uu-display-guard uu-greeter-on-top.sh uu-wait-x11 \
-         xfce-no-compositing.sh uu-follow-display uu-host-display-reset uuyc-activity uuyc-overlay.py uuyc-mousecheck; do
+         xfce-no-compositing.sh uu-follow-display uu-host-display-reset uuyc-activity uuyc-overlay.py uuyc-mousecheck \
+         uu-reset-theme; do
   case "$f" in
     uuyc-gui.py)          target=/usr/local/bin/uuyc-gui ;;
     uuyc-login-phone.py)  target=/usr/local/bin/uuyc-login-phone ;;
@@ -173,6 +174,12 @@ if [ -n "$USER_NAME" ]; then
   fi
 fi
 
+if [ -n "$USER_NAME" ]; then
+  USER_HOME="$(getent passwd "$USER_NAME" 2>/dev/null | cut -d: -f6)"
+  if [ -n "$USER_HOME" ] && grep -qiE 'Win11|windows11|win11-' "$USER_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/"*.xml 2>/dev/null; then
+    /usr/local/bin/uu-reset-theme "$USER_NAME" >/dev/null 2>&1 || true
+  fi
+fi
 systemctl enable uu-xvfb.service >/dev/null 2>&1 || true
 systemctl enable --now uu-greeter-on-top.service >/dev/null 2>&1 || true
 if [ -n "$USER_NAME" ]; then

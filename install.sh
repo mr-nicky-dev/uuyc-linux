@@ -437,6 +437,14 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-screens
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-power-manager.xml" \
   "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-power-manager.xml"
 
+# Theme: keep the Kali Linux default look. If a Windows 11 theme override is
+# present, reset xsettings/xfwm4, wallpaper, and panel start icon to Kali.
+install -o root -g root -m 0755 "$HERE/scripts/uu-reset-theme" /usr/local/bin/uu-reset-theme
+if grep -qiE 'Win11|windows11|win11-' \
+    "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/"*.xml 2>/dev/null; then
+  /usr/local/bin/uu-reset-theme "$TARGET_USER" >/dev/null 2>&1 || true
+fi
+
 # logind: never idle-kill sessions
 install -d /etc/systemd/logind.conf.d
 install -o root -g root -m 0644 "$HERE/scripts/logind.conf.d/99-uu-no-idle.conf" /etc/systemd/logind.conf.d/99-uu-no-idle.conf
