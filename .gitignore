@@ -12,6 +12,7 @@ host_settings.json
 *.secret
 .env
 secrets*
+.freebuff
 
 # logs / captures / screenshots
 *.log

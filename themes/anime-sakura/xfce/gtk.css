@@ -1,0 +1,23 @@
+/* Anime Sakura for XFCE — matches the Hyprland/waybar colours. */
+#XfcePanelWindow {
+  background-color: #14162a;
+  color: #f8e9f1;
+  border: 1px solid #ff7eb6;
+}
+#XfcePanelWindow button {
+  color: #f8e9f1;
+  border-radius: 9px;
+}
+#XfcePanelWindow button:checked,
+#XfcePanelWindow button:hover {
+  background-color: rgba(255, 145, 195, 0.38);
+  color: #ffffff;
+}
+#XfcePanelWindow #clock,
+#XfcePanelWindow #pager {
+  color: #ffd0e4;
+}
+#XfcePanelWindow #pager button:checked {
+  background-color: #ff91c3;
+  color: #17172c;
+}

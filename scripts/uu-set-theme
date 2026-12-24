@@ -55,6 +55,11 @@ gtk-theme-name=Adwaita-dark
 gtk-font-name=Adwaita Sans 10
 GTK
   cp -f "$CFG_HOME/gtk-3.0/settings.ini" "$CFG_HOME/gtk-4.0/settings.ini"
+  # Panel / GTK accent CSS (navy + sakura pink, like the waybar style).
+  if [ -f "$THEME_DIR/xfce/gtk.css" ]; then
+    ins "$THEME_DIR/xfce/gtk.css" "$CFG_HOME/gtk-3.0/gtk.css"
+    ins "$THEME_DIR/xfce/gtk.css" "$CFG_HOME/gtk-4.0/gtk.css"
+  fi
   chown -R "$USER_NAME": "$CFG_HOME/hypr" "$CFG_HOME/waybar" "$CFG_HOME/wofi" \
     "$CFG_HOME/kitty" "$CFG_HOME/mako" "$CFG_HOME/gtk-3.0" "$CFG_HOME/gtk-4.0" \
     "$HOME_DIR/Pictures/Screenshots" 2>/dev/null || true
@@ -156,6 +161,25 @@ if [ -n "$UID_NUM" ] && [ -S "$BUS" ] && pgrep -u "$USER_NAME" -x xfwm4 >/dev/nu
   as_user_xf sh -c 'for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep -E "image-path$|last-image$"); do
     xfconf-query -c xfce4-desktop -p "$p" -s "$1" || true
   done' sh "$WALL"
+  if [ "${ANIME:-0}" = 1 ]; then
+    # Dark navy panel with pink border (XFCE fallback for waybar look).
+    as_user_xf xfconf-query -c xfce4-panel -p /panels/panel-1/background-style -n -t int -s 1
+    as_user_xf xfconf-query -c xfce4-panel -p /panels/panel-1/background-rgba -n -t double -t double -t double -t double -s 0.078 -s 0.086 -s 0.165 -s 0.94
+    as_user_xf xfce4-panel -r
+    # Shortcuts from the Hyprland anime config (Super+Enter kitty, Super+D
+    # launcher, Super+E thunar, Super+B chromium, Super+Shift+Q power menu).
+    for kv in \
+      "/xfwm4/custom/<Super>Return=kitty" \
+      "/xfwm4/custom/<Super>d=xfce4-popup-whiskermenu" \
+      "/xfwm4/custom/<Super>e=thunar" \
+      "/xfwm4/custom/<Super>b=chromium" \
+      "/xfwm4/custom/<Super>f=fullscreen" \
+      "/xfwm4/custom/<Super><Shift>q=xfce4-session-logout"; do
+      key="${kv%%=*}"
+      val="${kv#*=}"
+      as_user_xf xfconf-query -c xfce4-keyboard-shortcuts -p "$key" -n -t string -s "$val"
+    done
+  fi
 fi
 
 echo "Tema dipasang: $THEME ($THEME_NAME)."
