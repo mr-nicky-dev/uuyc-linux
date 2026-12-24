@@ -1,0 +1,10 @@
+show=drun
+prompt=🌸 Find an app
+insensitive=false
+case-sensitive=false
+normal-window=false
+allow-images=true
+columns=2
+width=560
+height=420
+location=center

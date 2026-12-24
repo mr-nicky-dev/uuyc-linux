@@ -14,13 +14,24 @@ fi
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 TARGET_UID="$(id -u "$TARGET_USER")"
 [[ -n "$TARGET_HOME" ]] || { echo "error: user not found: $TARGET_USER" >&2; exit 1; }
-command -v pacman >/dev/null || { echo "error: this helper requires Arch Linux" >&2; exit 1; }
 THEME_DIR="/usr/share/uuyc/themes/anime-sakura"
+if command -v magick >/dev/null 2>&1; then IMG=magick; else IMG=convert; fi
 install -o root -g root -m 0755 /usr/share/uuyc/scripts/uuyc-anime-power-menu /usr/local/bin/uuyc-anime-power-menu 2>/dev/null || true
 
-pacman -S --noconfirm --needed hyprland waybar wofi kitty xorg-xwayland \
-  xdg-desktop-portal xdg-desktop-portal-hyprland grim wl-clipboard \
-  imagemagick ttf-jetbrains-mono-nerd pavucontrol mako thunar
+if command -v pacman >/dev/null 2>&1; then
+  pacman -S --noconfirm --needed hyprland waybar wofi kitty xorg-xwayland \
+    xdg-desktop-portal xdg-desktop-portal-hyprland grim wl-clipboard \
+    imagemagick ttf-jetbrains-mono-nerd pavucontrol mako thunar librsvg
+elif command -v apt-get >/dev/null 2>&1; then
+  apt-get update
+  DEBIAN_FRONTEND=noninteractive apt-get install -y \
+    hyprland waybar wofi kitty xwayland xdg-desktop-portal \
+    xdg-desktop-portal-hyprland grim wl-clipboard imagemagick \
+    fonts-jetbrains-mono pavucontrol mako-notifier thunar librsvg2-bin
+else
+  echo "error: package manager tidak didukung (butuh pacman atau apt-get)" >&2
+  exit 1
+fi
 
 install -d -o root -g root -m 0755 /etc/systemd/system/getty@tty2.service.d
 cat > /etc/systemd/system/getty@tty2.service.d/uuyc-hyprland.conf <<UNIT
@@ -50,15 +61,18 @@ if [[ -d "$THEME_DIR" && ! -e "$TARGET_HOME/.config/hypr/.uuyc-anime-theme-v3" ]
     "$THEME_DIR/waybar/style.css" "$TARGET_HOME/.config/waybar/style.css"
   install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
     "$THEME_DIR/wofi/style.css" "$TARGET_HOME/.config/wofi/style.css"
+  [ -f "$THEME_DIR/wofi/config" ] && \
+    install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
+      "$THEME_DIR/wofi/config" "$TARGET_HOME/.config/wofi/config"
   install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
     "$THEME_DIR/kitty/kitty.conf" "$TARGET_HOME/.config/kitty/kitty.conf"
   sed "s#@HOME@#$TARGET_HOME#g" "$THEME_DIR/hypr/hyprpaper.conf" > "$TARGET_HOME/.config/hypr/hyprpaper.conf"
   sed -i "s#@HOME@#$TARGET_HOME#g" "$TARGET_HOME/.config/hypr/hyprlock.conf"
   install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$THEME_DIR/wallpaper.svg" "$TARGET_HOME/.config/hypr/anime-sakura.svg"
-  magick "$TARGET_HOME/.config/hypr/anime-sakura.svg" -resize 1280x800! "$TARGET_HOME/.config/hypr/anime-sakura.png"
+  "$IMG" -background none "$TARGET_HOME/.config/hypr/anime-sakura.svg" -resize 1280x800! "$TARGET_HOME/.config/hypr/anime-sakura.png"
   cp "$TARGET_HOME/.config/hypr/anime-sakura.png" "$TARGET_HOME/.config/hypr/wallpapers/01-sakura-dusk.png"
-  magick "$TARGET_HOME/.config/hypr/anime-sakura.png" -modulate 100,90,145 "$TARGET_HOME/.config/hypr/wallpapers/02-midnight-lilac.png"
-  magick "$TARGET_HOME/.config/hypr/anime-sakura.png" -modulate 100,88,205 "$TARGET_HOME/.config/hypr/wallpapers/03-neon-aqua.png"
+  "$IMG" "$TARGET_HOME/.config/hypr/anime-sakura.png" -modulate 100,90,145 "$TARGET_HOME/.config/hypr/wallpapers/02-midnight-lilac.png"
+  "$IMG" "$TARGET_HOME/.config/hypr/anime-sakura.png" -modulate 100,88,205 "$TARGET_HOME/.config/hypr/wallpapers/03-neon-aqua.png"
   install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
     "$THEME_DIR/mako/config" "$TARGET_HOME/.config/mako/config"
   chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.config/hypr/wallpapers" \

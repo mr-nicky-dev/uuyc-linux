@@ -632,6 +632,7 @@ cmd_thema() {
       echo "Pilih tema:"
       echo "  1) Kali Linux (default)"
       echo "  2) Windows 11"
+      echo "  3) Anime Sakura (Hyprland)"
       read -r -p "Nomor [1]: " choice || true
     else
       echo "Pakai: uuyc thema kali|win11" >&2
@@ -641,7 +642,8 @@ cmd_thema() {
   case "${choice:-1}" in
     1|kali|kali-linux|default) theme="kali" ;;
     2|win11|windows11|windows-11|windows) theme="win11" ;;
-    *) echo "error: tema tidak dikenal: '$choice' (pilih: kali | win11)" >&2; return 1 ;;
+    3|anime|anime-sakura|sakura) theme="anime" ;;
+    *) echo "error: tema tidak dikenal: '$choice' (pilih: kali | win11 | anime)" >&2; return 1 ;;
   esac
   sh "$helper" "$theme" "$TARGET_USER"
 }
@@ -665,7 +667,7 @@ Commands:
   start     Start host (butuh display :0)
   restart   Restart service host
   logs [n] [--errors]  Tampilkan log host (journal); --errors hanya error/warning
-  thema [kali|win11]  Ganti tema desktop: Kali Linux (default) atau Windows 11
+  thema [kali|win11|anime]  Ganti tema desktop: Kali Linux (default), Windows 11, atau anime Hyprland
   activity  Cek seluruh aktivitas PC (sesi, CPU/RAM, jaringan, UU host)
   diag      Kumpulkan info diagnosa (status/log/audio/display)
   overlay   Overlay layar pojok kanan atas (FPS/load): on|off|status

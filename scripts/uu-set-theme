@@ -11,6 +11,56 @@ THEME="${1:-kali}"
 USER_NAME="${2:-${SUDO_USER:-${UU_TARGET_USER:-kali}}}"
 HOME_DIR="$(getent passwd "$USER_NAME" 2>/dev/null | cut -d: -f6)"
 [ -n "$HOME_DIR" ] || { echo "error: user '$USER_NAME' not found" >&2; exit 1; }
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+# Anime Sakura theme for Hyprland: install the full rice (hypr, waybar, wofi,
+# kitty, mako, GTK dark, rotating anime wallpapers).
+if [ "$THEME" = "anime" ] || [ "$THEME" = "anime-sakura" ]; then
+  THEME_DIR=""
+  for d in /usr/share/uuyc/themes/anime-sakura "$SCRIPT_DIR/../themes/anime-sakura"; do
+    [ -d "$d" ] && THEME_DIR="$d" && break
+  done
+  [ -n "$THEME_DIR" ] || { echo "error: tema anime tidak ada (pasang: sudo ./install.sh)" >&2; exit 1; }
+  CFG_HOME="$HOME_DIR/.config"
+  install -d -o "$USER_NAME" -g "$USER_NAME" -m 0755 \
+    "$CFG_HOME/hypr" "$CFG_HOME/hypr/wallpapers" "$CFG_HOME/waybar" \
+    "$CFG_HOME/wofi" "$CFG_HOME/kitty" "$CFG_HOME/mako" \
+    "$CFG_HOME/gtk-3.0" "$CFG_HOME/gtk-4.0" "$HOME_DIR/Pictures/Screenshots"
+  ins() { install -o "$USER_NAME" -g "$USER_NAME" -m 0644 "$1" "$2"; }
+  ins "$THEME_DIR/hypr/hyprland.lua" "$CFG_HOME/hypr/hyprland.lua"
+  sed "s#@HOME@#$HOME_DIR#g" "$THEME_DIR/hypr/hyprpaper.conf" > "$HOME_DIR/.config/hypr/.hyprpaper.tmp"
+  mv "$HOME_DIR/.config/hypr/.hyprpaper.tmp" "$CFG_HOME/hypr/hyprpaper.conf"
+  ins "$THEME_DIR/hypr/hyprlock.conf" "$CFG_HOME/hypr/hyprlock.conf"
+  sed -i "s#@HOME@#$HOME_DIR#g" "$CFG_HOME/hypr/hyprlock.conf"
+  ins "$THEME_DIR/hypr/hypridle.conf" "$CFG_HOME/hypr/hypridle.conf"
+  ins "$THEME_DIR/waybar/config.jsonc" "$CFG_HOME/waybar/config.jsonc"
+  ins "$THEME_DIR/waybar/style.css" "$CFG_HOME/waybar/style.css"
+  ins "$THEME_DIR/wofi/style.css" "$CFG_HOME/wofi/style.css"
+  [ -f "$THEME_DIR/wofi/config" ] && ins "$THEME_DIR/wofi/config" "$CFG_HOME/wofi/config"
+  ins "$THEME_DIR/kitty/kitty.conf" "$CFG_HOME/kitty/kitty.conf"
+  ins "$THEME_DIR/mako/config" "$CFG_HOME/mako/config"
+  ins "$THEME_DIR/wallpaper.svg" "$CFG_HOME/hypr/anime-sakura.svg"
+  if command -v magick >/dev/null 2>&1; then IMG=magick; else IMG=convert; fi
+  "$IMG" -background none "$CFG_HOME/hypr/anime-sakura.svg" -resize 1280x800! \
+    "$CFG_HOME/hypr/anime-sakura.png" >/dev/null 2>&1 || true
+  cp -f "$CFG_HOME/hypr/anime-sakura.png" "$CFG_HOME/hypr/wallpapers/01-sakura-dusk.png"
+  "$IMG" "$CFG_HOME/hypr/anime-sakura.png" -modulate 100,90,145 \
+    "$CFG_HOME/hypr/wallpapers/02-midnight-lilac.png" >/dev/null 2>&1 || true
+  "$IMG" "$CFG_HOME/hypr/anime-sakura.png" -modulate 100,88,205 \
+    "$CFG_HOME/hypr/wallpapers/03-neon-aqua.png" >/dev/null 2>&1 || true
+  cat > "$CFG_HOME/gtk-3.0/settings.ini" <<'GTK'
+[Settings]
+gtk-application-prefer-dark-theme=1
+gtk-theme-name=Adwaita-dark
+gtk-font-name=Adwaita Sans 10
+GTK
+  cp -f "$CFG_HOME/gtk-3.0/settings.ini" "$CFG_HOME/gtk-4.0/settings.ini"
+  chown -R "$USER_NAME": "$CFG_HOME/hypr" "$CFG_HOME/waybar" "$CFG_HOME/wofi" \
+    "$CFG_HOME/kitty" "$CFG_HOME/mako" "$CFG_HOME/gtk-3.0" "$CFG_HOME/gtk-4.0" \
+    "$HOME_DIR/Pictures/Screenshots" 2>/dev/null || true
+  echo "Tema anime (Sakura) dipasang untuk Hyprland."
+  exit 0
+fi
 
 case "$THEME" in
   kali|kali-linux|default)
