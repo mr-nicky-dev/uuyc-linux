@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
+import ctypes
+import ctypes.util
 import os
+import signal
 import time
 import gi
 
@@ -83,6 +86,68 @@ def host_fps():
     return "n/a"
 
 
+class Hotkey:
+    """Grab Ctrl+Alt+V on the X11 root window (no extra dependency)."""
+
+    def __init__(self, callback):
+        self.cb = callback
+        self.d = None
+        self.kc = None
+        self._err = None
+        try:
+            x = ctypes.CDLL(ctypes.util.find_library("X11") or "libX11.so.6")
+            x.XOpenDisplay.restype = ctypes.c_void_p
+            x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+            x.XStringToKeysym.restype = ctypes.c_ulong
+            x.XStringToKeysym.argtypes = [ctypes.c_char_p]
+            x.XKeysymToKeycode.restype = ctypes.c_ubyte
+            x.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+            x.XDefaultRootWindow.restype = ctypes.c_ulong
+            x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+            x.XGrabKey.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_uint,
+                                   ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+            x.XPending.argtypes = [ctypes.c_void_p]
+            x.XPending.restype = ctypes.c_int
+            x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+            x.XFlush.argtypes = [ctypes.c_void_p]
+            ERR = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+            self._err = ERR(lambda *_a: 0)
+            x.XSetErrorHandler.argtypes = [ERR]
+            x.XSetErrorHandler(self._err)
+            self.x = x
+            self.d = x.XOpenDisplay(None)
+            if not self.d:
+                return
+            ksym = x.XStringToKeysym(b"v")
+            self.kc = x.XKeysymToKeycode(self.d, ksym)
+            root = x.XDefaultRootWindow(self.d)
+            base = 0x0004 | 0x0008  # ControlMask | Mod1Mask (Alt)
+            # Grab with CapsLock/NumLock variants so it works in any lock state.
+            for lock in (0x0000, 0x0002, 0x0010, 0x0012):
+                x.XGrabKey(self.d, self.kc, base | lock, root, 1, 1, 1)
+            x.XFlush(self.d)
+            GLib.timeout_add(60, self._poll)
+        except Exception:
+            self.d = None
+
+    def _poll(self):
+        if not self.d:
+            return False
+        ev = (ctypes.c_char * 192)()
+        try:
+            while self.x.XPending(self.d) > 0:
+                self.x.XNextEvent(self.d, ev)
+                typ = int.from_bytes(bytes(ev)[0:4], "little")
+                if typ == 2:  # KeyPress
+                    try:
+                        self.cb()
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        return True
+
+
 class Overlay(Gtk.Window):
     def __init__(self):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
@@ -138,6 +203,7 @@ class Overlay(Gtk.Window):
         self.connect("draw", self._on_draw)
         self.connect("destroy", Gtk.main_quit)
         self.show_all()
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self._toggle)
         GLib.timeout_add(REFRESH_MS, self._tick)
         self._tick()
 
@@ -169,13 +235,19 @@ class Overlay(Gtk.Window):
         GLib.idle_add(self._place_now, geom)
 
     def _place_now(self, geom):
-        # Top-right, just below the top panel, so it does not cover desktop
-        # icons (left) or the panel clock/tray (top right).
-        w = max(self.get_allocated_width(), 1)
-        x = geom.x + geom.width - w - 16
+        # Top-left corner, just below the floating top panel.
+        x = geom.x + 12
         y = geom.y + 48
         self.move(max(geom.x, x), max(geom.y, y))
         return False
+
+    def _toggle(self):
+        if self.get_visible():
+            self.hide()
+        else:
+            self.show_all()
+            self._place()
+        return True
 
     def _tick(self):
         self._cpu_prev, cpu = cpu_percent(self._cpu_prev)
@@ -200,8 +272,23 @@ class Overlay(Gtk.Window):
 
 
 def main():
-    Overlay()
-    Gtk.main()
+    cache = os.path.join(os.path.expanduser("~"), ".cache", "uuyc")
+    os.makedirs(cache, exist_ok=True)
+    pidfile = os.path.join(cache, "overlay.pid")
+    try:
+        with open(pidfile, "w", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+    except Exception:
+        pass
+    try:
+        ov = Overlay()
+        hot = Hotkey(ov._toggle)  # noqa: F841 (keeps grab alive)
+        Gtk.main()
+    finally:
+        try:
+            os.unlink(pidfile)
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":

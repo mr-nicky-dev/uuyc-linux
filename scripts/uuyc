@@ -458,22 +458,44 @@ cmd_overlay() {
     elif [[ -e "$self_dir/uuyc-overlay" ]]; then o="$self_dir/uuyc-overlay"
     fi
   fi
+  overlay_proc() {
+    local pidf="$TARGET_HOME/.cache/uuyc/overlay.pid" pid
+    if [[ -f "$pidf" ]]; then
+      pid="$(cat "$pidf" 2>/dev/null || true)"
+      if [[ -n "$pid" && "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+        echo "$pid"
+        return 0
+      fi
+    fi
+    as_user pgrep -f '^python3 .*uuyc-overlay' | head -1
+  }
   case "$action" in
     off|stop)
-      as_user pkill -f uuyc-overlay.py >/dev/null 2>&1 || true
+      as_user pkill -f '^python3 .*uuyc-overlay' >/dev/null 2>&1 || true
+      rm -f "$TARGET_HOME/.cache/uuyc/overlay.pid" 2>/dev/null || true
       echo "Overlay dimatikan."
       ;;
+    toggle|tog)
+      local pid
+      pid="$(overlay_proc || true)"
+      if [[ -n "$pid" ]]; then
+        kill -USR1 "$pid" 2>/dev/null || true
+        echo "Overlay: toggle (tampil/sembunyi)."
+        return 0
+      fi
+      action=on
+      ;&
     on|start|status)
       if [[ "$action" == "status" ]]; then
-        if as_user pgrep -af uuyc-overlay.py >/dev/null 2>&1; then
-          as_user pgrep -af uuyc-overlay.py
+        if [[ -n "$(overlay_proc || true)" ]]; then
+          echo "overlay: jalan (pid $(overlay_proc))"
         else
           echo "overlay: mati"
         fi
         return 0
       fi
-      if as_user pgrep -f uuyc-overlay.py >/dev/null 2>&1; then
-        echo "Overlay sudah jalan."
+      if [[ -n "$(overlay_proc || true)" ]]; then
+        echo "Overlay sudah jalan (pid $(overlay_proc))."
         return 0
       fi
       if [[ ! -e "$o" ]]; then
@@ -484,11 +506,8 @@ cmd_overlay() {
       disp="$(host_display)"
       as_user sh -c 'mkdir -p "$HOME/.cache/uuyc"; setsid nohup env DISPLAY="$1" XDG_RUNTIME_DIR="$2" python3 "$3" >"$HOME/.cache/uuyc/overlay.log" 2>&1 </dev/null &' \
         sh "$disp" "/run/user/$TARGET_UID" "$o" >/dev/null 2>&1 || return 1
-      echo "Overlay aktif di $disp (pojok kanan atas)."
-      ;;
-    *)
-      echo "error: pakai 'uuyc overlay on|off|status'" >&2
-      return 1
+      sleep 0.4
+      echo "Overlay aktif di $disp (pojok kiri atas). Toggle: Ctrl+Alt+V atau uuyc overlay toggle."
       ;;
   esac
 }
