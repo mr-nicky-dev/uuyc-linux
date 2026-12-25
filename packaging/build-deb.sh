@@ -213,6 +213,8 @@ if [ -n "$USER_NAME" ]; then
     /usr/local/bin/uu-reset-theme "$USER_NAME" >/dev/null 2>&1 || true
   fi
 fi
+# Old Win11-style autostarts re-apply their look on every login.
+rm -f /etc/xdg/autostart/winlike-desktop.desktop /etc/xdg/autostart/xcompmgr.desktop
 systemctl enable uu-xvfb.service >/dev/null 2>&1 || true
 systemctl enable --now uu-greeter-on-top.service >/dev/null 2>&1 || true
 if [ -n "$USER_NAME" ]; then
