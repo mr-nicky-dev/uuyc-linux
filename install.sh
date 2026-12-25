@@ -188,6 +188,42 @@ DEB="uu-remote-linux_${VER}_${DEB_ARCH}.deb"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
+# Copy the package payload into / without tripping over a running
+# uuremote-server. Overwriting an executing binary with cp fails with
+# "Text file busy". Copy each file to a temp name next to the destination,
+# then rename it into place: rename swaps the directory entry and the
+# running process keeps its old inode, so install can proceed without
+# killing the host first.
+install_payload() {
+  local src="$1" dst="$2" child mode tmp
+  if [[ -d "$src" && ! -L "$src" ]]; then
+    if [[ -d "$dst" ]]; then
+      :
+    else
+      mode="$(stat -c '%a' "$src")"
+      install -d -m "$mode" "$dst"
+    fi
+    for child in "$src"/* "$src"/.[!.]* "$src"/..?*; do
+      [[ -e "$child" || -L "$child" ]] || continue
+      install_payload "$child" "$dst/$(basename "$child")"
+    done
+  elif [[ -L "$src" ]]; then
+    ln -sfn "$(readlink "$src")" "$dst"
+  else
+    tmp="${dst}.uuyc-new.$$"
+    cp -a "$src" "$tmp"
+    mv -f "$tmp" "$dst"
+  fi
+}
+
+copy_payload_to_root() {
+  local payload="$1" item
+  for item in "$payload"/* "$payload"/.[!.]* "$payload"/..?*; do
+    [[ -e "$item" || -L "$item" ]] || continue
+    install_payload "$item" "/$(basename "$item")"
+  done
+}
+
 # Fetch the upstream .deb, verify it, and copy its payload to /.
 # The package may depend on distro-specific names (e.g. libjpeg-turbo8) that
 # do not exist on Debian/Kali/Arch, so unpack instead of apt-installing it.
@@ -205,10 +241,7 @@ install_host_package() {
     # Extract into staging first: the package's ./ entry has mode 0700 and
     # must not be allowed to change the host root directory permissions.
     tar --zstd --no-same-permissions -xf data.tar.zst -C payload
-    for item in payload/* payload/.[!.]* payload/..?*; do
-      [[ -e "$item" || -L "$item" ]] || continue
-      cp -a "$item" /
-    done
+    copy_payload_to_root payload
   )
 }
 
@@ -394,10 +427,7 @@ mkdir -p "$TMP/unpacked/payload"
   # Extract into staging first: the package's ./ entry has mode 0700 and
   # must not be allowed to change the host root directory permissions.
   tar --zstd --no-same-permissions -xf data.tar.zst -C payload
-  for item in payload/* payload/.[!.]* payload/..?*; do
-    [[ -e "$item" || -L "$item" ]] || continue
-    cp -a "$item" /
-  done
+  copy_payload_to_root payload
 )
 
 echo "[3b/8] branding: uuyc Linux icon, launcher, window title"
