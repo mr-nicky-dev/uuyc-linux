@@ -8,11 +8,13 @@
 #   curl -fsSL https://raw.githubusercontent.com/mr-nicky-dev/uuyc-linux/main/install.sh | sudo --preserve-env=GITHUB_TOKEN bash
 # Usage (local clone, full install):
 #   sudo ./install.sh
+# Usage (install paket .deb rilis terbaru):
+#   sudo ./install.sh --deb
 # Usage (only the upstream uuremote-server host binary):
 #   sudo ./install.sh --host-only
 #   sudo /usr/share/uuyc/install.sh --host-only   (from the uuyc-linux .deb)
 #
-# Env: UU_REMOTE_VERSION (default 0.2.85), UU_TARGET_USER, UU_ENABLE_HYPRLAND=1
+# Env: UU_REMOTE_VERSION (default 0.2.85), UU_TARGET_USER, UU_ENABLE_HYPRLAND=1, UUYC_DEB_VERSION
 set -euo pipefail
 
 REPO="${UUYC_REPO:-mr-nicky-dev/uuyc-linux}"
@@ -20,11 +22,13 @@ REF="${UUYC_REF:-main}"
 VER="${UU_REMOTE_VERSION:-0.2.85}"
 
 HOST_ONLY=0
+INSTALL_DEB=0
 for arg in "$@"; do
   case "$arg" in
     --host-only) HOST_ONLY=1 ;;
+    --deb|--package) INSTALL_DEB=1 ;;
     -h|--help)
-      sed -n '2,14p' "$0" 2>/dev/null || echo "Usage: sudo ./install.sh [--host-only]"
+      sed -n '2,16p' "$0" 2>/dev/null || echo "Usage: sudo ./install.sh [--host-only|--deb]"
       exit 0
       ;;
     *)
@@ -44,8 +48,8 @@ need() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 1; };
 # Download the repo archive, then run the same script from inside it.
 # ---------------------------------------------------------------------------
 if [[ ! -f "$HERE/scripts/uuyc" && "$HERE" != "/usr/share/uuyc" ]]; then
-  if [[ "$HOST_ONLY" -eq 1 ]]; then
-    # --host-only does not need the repo files.
+  if [[ "$HOST_ONLY" -eq 1 || "$INSTALL_DEB" -eq 1 ]]; then
+    # --host-only/--deb do not need the repo files.
     :
   else
     need curl
@@ -78,6 +82,7 @@ if [[ ! -f "$HERE/scripts/uuyc" && "$HERE" != "/usr/share/uuyc" ]]; then
         sudo env UU_REMOTE_VERSION="$VER" \
           UU_TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-}}" \
           UU_ENABLE_HYPRLAND="${UU_ENABLE_HYPRLAND:-0}" \
+          UUYC_DEB_VERSION="${UUYC_DEB_VERSION:-}" \
           bash "$DIR/install.sh" "$@"
         exit $?
       fi
@@ -95,10 +100,16 @@ if [[ ${EUID:-$(id -u)} -ne 0 ]]; then
     exec sudo env UU_REMOTE_VERSION="$VER" \
       UU_TARGET_USER="${UU_TARGET_USER:-${SUDO_USER:-}}" \
       UU_ENABLE_HYPRLAND="${UU_ENABLE_HYPRLAND:-0}" \
+      UUYC_DEB_VERSION="${UUYC_DEB_VERSION:-}" \
       bash "$SELF_SRC" "$@"
   fi
   echo "error: run as root (sudo $0)" >&2
   exit 1
+fi
+
+if [[ "$INSTALL_DEB" -eq 1 ]]; then
+  install_uuyc_deb
+  exit 0
 fi
 
 if [[ -n "${UU_TARGET_USER:-}" ]]; then
@@ -199,6 +210,38 @@ install_host_package() {
       cp -a "$item" /
     done
   )
+}
+
+install_uuyc_deb() {
+  need curl
+  command -v apt-get >/dev/null 2>&1 || { echo "error: --deb butuh apt-get (Debian/Kali/Ubuntu)" >&2; exit 1; }
+  local tag ver deb url tmpd
+  tmpd="$(mktemp -d)"
+  trap 'rm -rf "$tmpd"' RETURN
+  if [[ -n "${UUYC_DEB_VERSION:-}" ]]; then
+    tag="v${UUYC_DEB_VERSION#v}"
+  else
+    tag="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
+      | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' | head -1 | cut -d'"' -f4 || true)"
+  fi
+  [[ -n "${tag:-}" ]] || { echo "error: tidak bisa menentukan rilis uuyc-linux terbaru" >&2; exit 1; }
+  ver="${tag#v}"
+  deb="uuyc-linux_${ver}_all.deb"
+  url="https://github.com/${REPO}/releases/download/${tag}/${deb}"
+  echo "[uuyc-linux] download $url"
+  curl -fsSL -L -o "$tmpd/$deb" "$url"
+  if curl -fsSL -L -o "$tmpd/$deb.sha256" "$url.sha256"; then
+    ( cd "$tmpd" && sha256sum -c "$deb.sha256" )
+  else
+    echo "[uuyc-linux] warning: checksum tidak ditemukan, lanjut tanpa verifikasi sha256" >&2
+  fi
+  echo "[uuyc-linux] install $deb"
+  if command -v apt >/dev/null 2>&1; then
+    apt install -y "$tmpd/$deb"
+  else
+    dpkg -i "$tmpd/$deb" || apt-get -f install -y
+  fi
+  echo "[uuyc-linux] paket terpasang. Bila uuremote-server belum ada: sudo /usr/share/uuyc/install.sh --host-only"
 }
 
 install_units_from_repo() {
