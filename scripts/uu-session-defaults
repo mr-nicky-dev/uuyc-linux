@@ -11,23 +11,75 @@ xset s off s noblank -dpms 2>/dev/null || true
 # Disable mouse acceleration for more predictable remote/game pointer movement.
 xset m 1/1 0 2>/dev/null || true
 
-# Prevent UU mic-input null sink from hijacking default speaker output.
-# (uu-remote-mic-input is for client-mic injection only.)
-fix_audio_default_sink() {
+# Audio routing:
+#   uu-desktop-output     -> default speaker; the UU host captures its monitor
+#                            and sends desktop audio to the client.
+#   uu-remote-mic-input   -> host's sink for client-mic injection; its monitor
+#                            is remapped as the source uu-remote-microphone.
+#   uu-music-to-discord   -> selectable output "UU-Music-ke-Discord": a combine
+#                            sink of uu-desktop-output + uu-music-tap, with the
+#                            tap's monitor looped into uu-remote-mic-input.
+#                            Choosing it in the XFCE volume menu sends playback
+#                            to both the desktop/UU client AND the virtual mic,
+#                            so songs (e.g. YouTube) reach Discord as well.
+# The default sink is never forced after login: whatever the user picks in the
+# taskbar volume menu stays selected.
+audio_sink_exists() {
+  pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -qx "$1"
+}
+
+audio_module_arg_exists() {
+  pactl list short modules 2>/dev/null | grep -F -- "$1" | grep -q .
+}
+
+setup_audio_routing() {
   command -v pactl >/dev/null 2>&1 || return 0
-  if ! pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -qx 'uu-desktop-output'; then
+
+  audio_sink_exists uu-desktop-output || \
     pactl load-module module-null-sink sink_name=uu-desktop-output \
       sink_properties=device.description=UU-Desktop-Output rate=48000 channels=2 >/dev/null 2>&1 || true
+
+  audio_sink_exists uu-music-tap || \
+    pactl load-module module-null-sink sink_name=uu-music-tap \
+      sink_properties=device.description=UU-Music-Tap rate=48000 channels=2 >/dev/null 2>&1 || true
+
+  # uu-remote-mic-input is created by uuremote-server; load the loopback once
+  # it exists (the subscribe watcher retries after host restarts).
+  if audio_sink_exists uu-remote-mic-input; then
+    audio_module_arg_exists 'source=uu-music-tap.monitor' || \
+      pactl load-module module-loopback source=uu-music-tap.monitor \
+        sink=uu-remote-mic-input latency_msec=40 >/dev/null 2>&1 || true
   fi
+
+  audio_sink_exists uu-music-to-discord || \
+    pactl load-module module-combine-sink sink_name=uu-music-to-discord \
+      sink_properties=device.description=UU-Music-ke-Discord \
+      slaves=uu-desktop-output,uu-music-tap >/dev/null 2>&1 || true
+
   def="$(pactl get-default-sink 2>/dev/null || true)"
-  if [ "$def" = "uu-remote-mic-input" ] || [ -z "$def" ]; then
-    pactl list short sinks 2>/dev/null | awk '{print $2}' | grep -v '^uu-remote-mic-input$' | head -1 | while read -r s; do
-      [ -n "$s" ] && pactl set-default-sink "$s" >/dev/null 2>&1 || true
-    done
-  fi
+  [ -n "$def" ] || pactl set-default-sink uu-desktop-output >/dev/null 2>&1 || true
 }
-fix_audio_default_sink
-# Keep guarding in background (uuremote-server may reset defaults on reconnect).
+
+# While music is being shared, keep Discord's own playback out of the mic tap
+# so the remote client does not hear an echo of itself.
+pin_discord_playback() {
+  def="$(pactl get-default-sink 2>/dev/null || true)"
+  [ "$def" = "uu-music-to-discord" ] || return 0
+  desk_id="$(pactl list short sinks 2>/dev/null | awk '$2 == "uu-desktop-output" {print $1; exit}')"
+  [ -n "$desk_id" ] || return 0
+  pactl list sink-inputs 2>/dev/null | awk -v desk="$desk_id" '
+    /^Sink Input #/ { id = $3; sub("#", "", id); sink = "" }
+    /^\tSink: / { sink = $2 }
+    /application\.(name|process\.binary) = "Discord"/ {
+      if (sink != desk) print id
+    }
+  ' | while read -r id; do
+    [ -n "$id" ] && pactl move-sink-input "$id" "$desk_id" >/dev/null 2>&1 || true
+  done
+}
+
+setup_audio_routing
+# React to host reconnects and to the user switching outputs in the volume menu.
 if command -v pactl >/dev/null 2>&1; then
   mkdir -p "${XDG_RUNTIME_DIR:-/tmp}" 2>/dev/null || true
   lock="${XDG_RUNTIME_DIR:-/tmp}/uuyc-audio-guard.lock"
@@ -35,8 +87,24 @@ if command -v pactl >/dev/null 2>&1; then
     (
       trap 'rmdir "$lock" >/dev/null 2>&1 || true; exit 0' INT TERM EXIT
       while :; do
-        fix_audio_default_sink
-        sleep 10
+        setup_audio_routing
+        pin_discord_playback
+        last_run=0
+        # Only react to routing-related events: reacting to `client` events
+        # would spawn pactl calls that themselves generate more client events.
+        pactl subscribe 2>/dev/null | while IFS= read -r line; do
+          case "$line" in
+            *" on sink "*|*" on module "*|*" on server "*|*" on card "*|*" on sink-input "*)
+              now="$(date +%s 2>/dev/null || echo 0)"
+              if [ "$now" -ge $((last_run + 2)) ]; then
+                last_run="$now"
+                setup_audio_routing
+                pin_discord_playback
+              fi
+              ;;
+          esac
+        done
+        sleep 2
       done
     ) >/dev/null 2>&1 &
   fi

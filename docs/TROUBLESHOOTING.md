@@ -111,6 +111,34 @@ route. Lower the selected quality in the client to reduce relay congestion.
   (`pactl list short sources` should list it).
 - Enable the microphone toggle on the client side.
 
+## Putar musik (YouTube) ke Discord / mic
+
+`uu-session-defaults` menyiapkan output tambahan **`UU-Music-ke-Discord`**
+(`uu-music-to-discord`), yaitu combine sink `uu-desktop-output` +
+`uu-music-tap`, dengan `uu-music-tap.monitor` di-loopback ke
+`uu-remote-mic-input` (sumber `uu-remote-microphone` yang dipakai Discord).
+
+Cara pakai:
+
+1. Di menu volume taskbar (tab **Output**), pilih **`UU-Music-ke-Discord`**.
+   Pilihan ini tidak lagi ditimpa balik ke `UU-Desktop-Output`.
+2. Putar lagu di browser (pastikan stream browser masuk ke output tersebut;
+   kalau stream lama masih di sink sebelumnya, pindahkan lewat `pavucontrol`
+   tab **Playback**).
+3. Musik terdengar di Discord **dan** tetap ikut ke audio desktop client UU.
+4. Pilih **`UU-Desktop-Output`** lagi di menu volume untuk berhenti berbagi
+   musik ke Discord.
+
+Selama `UU-Music-ke-Discord` aktif, playback Discord sendiri dipaksa tetap di
+`uu-desktop-output` agar suara orang lain tidak balik lagi ke mic (echo).
+`UU-Remote-Microphone-Input` tetap hanya untuk injeksi mic client, bukan output
+yang disarankan.
+
+Catatan: `UU-Music-ke-Discord` mengirim **semua** stream baru yang masuk ke
+default sink. Untuk berbagi hanya satu aplikasi, pilih stream-nya di
+`pavucontrol` → **Playback** dan arahkan ke `UU-Music-ke-Discord` sambil default
+sink tetap `UU-Desktop-Output`.
+
 ## Service fails to start at boot / "host device tidak mau start"
 
 The host needs a live X display. Common causes:

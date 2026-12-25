@@ -79,7 +79,10 @@ Then:
 2. Or open the host window: `uuremote-server show`.
 3. In the client enable **speaker** and **microphone**.
 4. On Linux, pick **`uu-remote-microphone`** as the microphone if an app needs it.
-5. Check health and lag: `uuyc status`.
+5. To share local music (e.g. YouTube) into Discord, select
+   **`UU-Music-ke-Discord`** in the taskbar volume menu; switch back to
+   **`UU-Desktop-Output`** afterwards. See `docs/TROUBLESHOOTING.md`.
+6. Check health and lag: `uuyc status`.
 
 ## Video quality and smooth playback
 
@@ -110,7 +113,7 @@ scripts/
   uuremote-native-microphone.conf # systemd drop-in: UU_MICROPHONE=1 UU_AUDIO=1
   uuremote-native-tune.conf       # systemd drop-in: h264/cpu, adaptive FPS
   uuremote-native-quality.conf    # drop-in: ffmpeg shim di PATH (video quality)
-  uu-session-defaults             # autostart: matikan lock/blank/power saving
+  uu-session-defaults             # autostart: lock/blank off + audio routing (UU-Music-ke-Discord)
   uuyc-ffmpeg                     # shim: X11/Wayland, ultrafast, capped bitrate
   uuremote-native-autostart.desktop # restart host at every login
   uu-no-compositing.desktop       # autostart: compositing off at login
