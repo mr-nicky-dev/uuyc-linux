@@ -4,6 +4,7 @@
 *.tar.gz
 *.tar.xz
 *.zip
+*.sha256
 
 # runtime / secrets (never commit)
 config.json
