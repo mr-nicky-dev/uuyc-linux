@@ -121,6 +121,50 @@ if [[ -z "${TARGET_HOME:-}" ]]; then
   exit 1
 fi
 
+# GNU install -d -o user -g user only chowns the final directory; intermediate
+# parents that it creates under $TARGET_HOME stay root-owned. XFCE then cannot
+# write its xfconf/panel config on login: xfce4-panel and xfdesktop crash in a
+# loop, so after authenticating in the LightDM user list no desktop appears.
+install_user_dir() {
+  local path="$1" cur="$TARGET_HOME" part rest
+  local -a parts
+  install -d -m 0755 "$TARGET_HOME"
+  chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME"
+  rest="${path#"$TARGET_HOME"/}"
+  if [[ "$rest" == "$path" ]]; then
+    install -d -m 0755 "$path"
+    chown "$TARGET_USER:$TARGET_USER" "$path"
+    return 0
+  fi
+  IFS=/ read -r -a parts <<< "$rest"
+  for part in "${parts[@]}"; do
+    [[ -n "$part" ]] || continue
+    cur="$cur/$part"
+    install -d -m 0755 "$cur"
+    chown "$TARGET_USER:$TARGET_USER" "$cur"
+  done
+}
+
+# Repair ownership for both fresh and already-installed systems.
+repair_user_config_ownership() {
+  local d
+  for d in \
+    "$TARGET_HOME/.config" \
+    "$TARGET_HOME/.config/xfce4" \
+    "$TARGET_HOME/.config/xfce4/xfconf" \
+    "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml" \
+    "$TARGET_HOME/.config/systemd" \
+    "$TARGET_HOME/.config/systemd/user" \
+    "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d" \
+    "$TARGET_HOME/.config/autostart" \
+    "$TARGET_HOME/.config/uuyc"; do
+    install_user_dir "$d"
+  done
+  find "$TARGET_HOME/.config" -maxdepth 6 ! -user "$TARGET_USER" \
+    -exec chown -h "$TARGET_USER:$TARGET_USER" {} + 2>/dev/null || true
+}
+repair_user_config_ownership
+
 case "$(uname -m)" in
   x86_64) DEB_ARCH=amd64 ;;
   aarch64) DEB_ARCH=arm64 ;;
@@ -159,8 +203,7 @@ install_host_package() {
 
 install_units_from_repo() {
   echo "[host] unit + drop-ins (audio, h264/cpu, adaptive FPS)"
-  install -d -o "$TARGET_USER" -g "$TARGET_USER" \
-    "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
+  install_user_dir "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
   install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
     "$HERE/scripts/uuremote-native.service" \
     "$TARGET_HOME/.config/systemd/user/uuremote-native.service"
@@ -180,7 +223,7 @@ install_units_from_repo() {
     "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/quality.conf"
 
   echo "[host] XFCE autostart (restart host at every login, compositing off)"
-  install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
+  install_user_dir "$TARGET_HOME/.config/autostart"
   install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 \
     "$HERE/scripts/uuremote-native-autostart.desktop" \
     "$TARGET_HOME/.config/autostart/uuremote-native.desktop"
@@ -381,10 +424,7 @@ install -o root -g root -m 0644 "$HERE/scripts/uu-greeter-on-top.service" /etc/s
 install -o root -g root -m 0644 "$HERE/scripts/uu-xvfb.service" /etc/systemd/system/uu-xvfb.service
 
 echo "[5/8] UU host service (user=$TARGET_USER, capture :0, mic+audio on)"
-install -d -o "$TARGET_USER" -g "$TARGET_USER" -m 0755 \
-  "$TARGET_HOME/.config/systemd" \
-  "$TARGET_HOME/.config/systemd/user" \
-  "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
+install_user_dir "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native.service" \
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-microphone.conf" \
@@ -413,7 +453,7 @@ if [[ -c /dev/uinput ]]; then
 fi
 
 echo "[6/8] disable screensaver/idle blanking + keep sessions alive"
-install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
+install_user_dir "$TARGET_HOME/.config/autostart"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-native-autostart.desktop" \
   "$TARGET_HOME/.config/autostart/uuremote-native.desktop"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-screensaver.desktop.disabled" \
@@ -446,7 +486,7 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/uuremote-nati
   "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/display.conf"
 install -o root -g root -m 0644 "$HERE/scripts/uu-no-screensaver.sh" /etc/profile.d/uu-no-screensaver.sh
 
-install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
+install_user_dir "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-screensaver.xml" \
   "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-screensaver.xml"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-power-manager.xml" \
@@ -457,6 +497,9 @@ install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/scripts/xfce4-power-m
 install -o root -g root -m 0755 "$HERE/scripts/uu-reset-theme" /usr/local/bin/uu-reset-theme
 install -o root -g root -m 0755 "$HERE/scripts/uu-set-theme" /usr/local/bin/uu-set-theme
 install -o root -g root -m 0755 "$HERE/scripts/uu-anime-panel-bg" /usr/local/bin/uu-anime-panel-bg
+# Old Win11-style autostarts (from earlier manual setups) re-apply their look
+# on every login and can conflict with the Kali default theme / compositing off.
+rm -f /etc/xdg/autostart/winlike-desktop.desktop /etc/xdg/autostart/xcompmgr.desktop
 if grep -qiE 'Win11|windows11|win11-' \
     "$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/"*.xml 2>/dev/null; then
   /usr/local/bin/uu-reset-theme "$TARGET_USER" >/dev/null 2>&1 || true

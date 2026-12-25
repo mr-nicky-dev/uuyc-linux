@@ -180,6 +180,23 @@ fi
 
 if [ -n "$USER_NAME" ]; then
   USER_HOME="$(getent passwd "$USER_NAME" 2>/dev/null | cut -d: -f6)"
+  # install -d -o user leaves intermediate parents root-owned; XFCE then cannot
+  # write its config and panel/xfdesktop crash after LightDM login.
+  if [ -n "$USER_HOME" ]; then
+    for dir in .config/xfce4/xfconf/xfce-perchannel-xml \
+               .config/systemd/user/uuremote-native.service.d \
+               .config/autostart .config/uuyc; do
+      cur="$USER_HOME"
+      oldIFS="$IFS"; IFS=/
+      for part in $dir; do
+        cur="$cur/$part"
+        install -d -o "$USER_NAME" -g "$USER_NAME" -m 0755 "$cur" 2>/dev/null || true
+      done
+      IFS="$oldIFS"
+    done
+    find "$USER_HOME/.config" -maxdepth 6 ! -user "$USER_NAME" \
+      -exec chown -h "$USER_NAME:$USER_NAME" {} + 2>/dev/null || true
+  fi
   if [ -n "$USER_HOME" ] && grep -qiE 'Win11|windows11|win11-' "$USER_HOME/.config/xfce4/xfconf/xfce-perchannel-xml/"*.xml 2>/dev/null; then
     /usr/local/bin/uu-reset-theme "$USER_NAME" >/dev/null 2>&1 || true
   fi

@@ -246,6 +246,32 @@ sudo systemctl start lightdm
 Both installers do this automatically. Check: `systemctl is-active lightdm`
 and `ls /tmp/.X11-unix/X0`.
 
+## Login berhasil (pilih user `kali`) tapi tidak masuk desktop
+
+Gejala: di layar pilih user LightDM, setelah autentikasi `kali` berhasil,
+session terbuka (`loginctl`), tetapi yang tampil bukan desktop Kali (tanpa
+panel / ikon / wallpaper). Di `~/.xsession-errors` ada
+`Unable to create config dir /home/kali/.config/xfce4/xfwm4: Permission denied`
+dan `xfce4-panel` / `xfdesktop` crash berulang.
+
+Sebab: `~/.config/xfce4` (atau `~/.config/xfce4/xfconf`) dimiliki `root:root`.
+Perintah `install -d -o user -g user path/ke/dir/terdalam` hanya mengubah
+pemilik direktori terakhir; direktori induk yang ikut dibuat tetap milik root.
+XFCE tidak bisa menulis konfigurasi panel/desktop saat login, jadi keduanya
+keluar.
+
+Cek:
+```bash
+ls -ld ~/.config/xfce4 ~/.config/xfce4/xfconf ~/.config/systemd
+```
+
+Perbaikan (juga otomatis saat menjalankan ulang installer):
+```bash
+sudo chown -R kali:kali /home/kali/.config/xfce4 /home/kali/.config/systemd
+sudo ./install.sh          # atau: sudo /usr/share/uuyc/install.sh --host-only
+```
+Lalu logout dan login lagi (atau restart `xfce4-panel` dan `xfdesktop`).
+
 ## "Pilih user" / login screen (seperti Windows)
 
 Setup (sekali):

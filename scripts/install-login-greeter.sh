@@ -20,15 +20,34 @@ install -o root -g root -m 0755 "$HERE/lightdm-xvfb" /usr/local/sbin/lightdm-xvf
 install -o root -g root -m 0644 "$HERE/50-uu-headless.conf" /etc/lightdm/lightdm.conf.d/50-uu-headless.conf
 install -o root -g root -m 0755 "$HERE/uu-wait-x11" /usr/local/bin/uu-wait-x11
 
-install -d -o "$TARGET_USER" -g "$TARGET_USER" /home/$(getent passwd "$TARGET_USER" | cut -d: -f1)/.config/systemd/user
-# (unit path) copy unit for target user
+# install -d -o user only chowns the final path component; create every parent
+# under the user's home with the right owner or XFCE cannot write its config.
+install_user_dir() {
+  local path="$1" cur="$TARGET_HOME" part rest
+  local -a parts
+  install -d -m 0755 "$TARGET_HOME"
+  chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME"
+  rest="${path#"$TARGET_HOME"/}"
+  if [[ "$rest" == "$path" ]]; then
+    install -d -m 0755 "$path"
+    chown "$TARGET_USER:$TARGET_USER" "$path"
+    return 0
+  fi
+  IFS=/ read -r -a parts <<< "$rest"
+  for part in "${parts[@]}"; do
+    [[ -n "$part" ]] || continue
+    cur="$cur/$part"
+    install -d -m 0755 "$cur"
+    chown "$TARGET_USER:$TARGET_USER" "$cur"
+  done
+}
+
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
-install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/systemd/user"
+install_user_dir "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/uuremote-native.service" "$TARGET_HOME/.config/systemd/user/uuremote-native.service"
-install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/uuremote-native-microphone.conf" "$TARGET_HOME/.config/systemd/user/uuremote-native.service.d/microphone.conf"
 # harmless autostart safety net
-install -d -o "$TARGET_USER" -g "$TARGET_USER" "$TARGET_HOME/.config/autostart"
+install_user_dir "$TARGET_HOME/.config/autostart"
 install -o "$TARGET_USER" -g "$TARGET_USER" -m 0644 "$HERE/uuremote-native-autostart.desktop" "$TARGET_HOME/.config/autostart/uuremote-native.desktop"
 
 systemctl daemon-reload
