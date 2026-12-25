@@ -99,12 +99,19 @@ for size in 48 128 256; do
   chmod 0644 "$D/usr/share/icons/hicolor/${size}x${size}/apps/uuyc-linux.png"
 done
 install_file 0644 "$ROOT/assets/uuyc-linux.svg" /usr/share/icons/hicolor/scalable/apps/uuyc-linux.svg
+install_file 0644 "$ROOT/assets/Monocraft.ttf" /usr/local/share/fonts/uuyc/Monocraft.ttf
+install_file 0644 "$ROOT/assets/Monocraft-OFL.txt" /usr/share/doc/uuyc-linux/Monocraft-OFL.txt
 
 echo "[3/5] copyright + control"
 install_file 0644 "$ROOT/README.md" /usr/share/doc/uuyc-linux/README.md
 install_file 0644 "$ROOT/docs/TROUBLESHOOTING.md" /usr/share/doc/uuyc-linux/TROUBLESHOOTING.md
 if [ -f "$ROOT/LICENSE" ]; then
   install_file 0644 "$ROOT/LICENSE" /usr/share/doc/uuyc-linux/copyright
+  cat >> "$D/usr/share/doc/uuyc-linux/copyright" <<'EOF'
+
+Monocraft font (assets/Monocraft.ttf) by Idrees Hassan is licensed under
+the SIL Open Font License 1.1; see Monocraft-OFL.txt in this directory.
+EOF
 fi
 
 SIZE="$(du -sk "$D" | cut -f1)"
@@ -134,6 +141,11 @@ echo "[4/5] maintainer scripts"
 cat > "$D/DEBIAN/postinst" <<'POSTINST'
 #!/bin/sh
 set -u
+
+# Register the bundled Minecraft-style pixel font for the FPS overlay.
+if command -v fc-cache >/dev/null 2>&1; then
+  fc-cache -f /usr/local/share/fonts/uuyc >/dev/null 2>&1 || true
+fi
 
 find_user() {
   if [ -n "${UUYC_TARGET_USER:-}" ]; then echo "$UUYC_TARGET_USER"; return 0; fi

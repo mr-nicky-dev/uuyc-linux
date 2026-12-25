@@ -8,10 +8,15 @@ import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-from gi.repository import Gtk, Gdk, GLib, Pango
+gi.require_version("PangoCairo", "1.0")
+from gi.repository import Gtk, Gdk, GLib, Pango, PangoCairo
 import cairo
 
 REFRESH_MS = int(os.environ.get("UU_OVERLAY_MS", "1000"))
+FONT_DESC = os.environ.get("UU_OVERLAY_FONT", "Monocraft 11")
+PAD = 8
+SHAPE_ALPHA = 24
+SHAPE_BLOCK = 2
 
 
 def cpu_percent(prev):
@@ -84,6 +89,46 @@ def host_fps():
     except Exception:
         pass
     return "n/a"
+
+
+def alpha_region(surface):
+    """Build an X11 shape region from the non-transparent pixels of a surface.
+
+    Without a compositor (xfwm4 compositing is off for low latency), a 32-bit
+    ARGB window still shows a black rectangle behind its text. Cutting the
+    window shape to the drawn glyphs makes the overlay genuinely transparent
+    on X11 in both composited and non-composited sessions.
+    """
+    w, h, stride = surface.get_width(), surface.get_height(), surface.get_stride()
+    data = surface.get_data()
+    rects = []
+    block = SHAPE_BLOCK
+    for y in range(0, h, block):
+        bh = min(block, h - y)
+        run_start = None
+        for x in range(0, w, block):
+            bw = min(block, w - x)
+            solid = False
+            for dy in range(bh):
+                row = (y + dy) * stride + x
+                for dx in range(bw):
+                    if data[row + dx] >= SHAPE_ALPHA:
+                        solid = True
+                        break
+                if solid:
+                    break
+            if solid and run_start is None:
+                run_start = x
+            elif not solid and run_start is not None:
+                rect = cairo.RectangleInt()
+                rect.x, rect.y, rect.width, rect.height = run_start, y, x - run_start, bh
+                rects.append(rect)
+                run_start = None
+        if run_start is not None:
+            rect = cairo.RectangleInt()
+            rect.x, rect.y, rect.width, rect.height = run_start, y, w - run_start, bh
+            rects.append(rect)
+    return cairo.Region(rects)
 
 
 class Hotkey:
@@ -162,7 +207,7 @@ class Overlay(Gtk.Window):
         self.set_type_hint(Gdk.WindowTypeHint.DOCK)
         self.stick()
         self.set_resizable(False)
-        self.set_border_width(8)
+        self.set_border_width(0)
 
         screen = Gdk.Screen.get_default()
         visual = screen.get_rgba_visual()
@@ -170,14 +215,12 @@ class Overlay(Gtk.Window):
             self.set_visual(visual)
         self.set_app_paintable(True)
 
-        self.label = Gtk.Label()
-        self.label.set_xalign(0.0)
-        self.label.set_justify(Gtk.Justification.LEFT)
-        css_font = b"label { font-family: Monocraft, Monospace; font-size: 11pt; }"
-        provider2 = Gtk.CssProvider()
-        provider2.load_from_data(css_font)
-        self.label.get_style_context().add_provider(provider2, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        self.add(self.label)
+        self.font = Pango.FontDescription.from_string(FONT_DESC)
+        self.text = ""
+        self.canvas = Gtk.DrawingArea()
+        self.canvas.set_app_paintable(True)
+        self.canvas.connect("draw", self._on_draw)
+        self.add(self.canvas)
 
         css = b"""
         window, .overlay-bg {
@@ -185,10 +228,6 @@ class Overlay(Gtk.Window):
             background-color: rgba(0,0,0,0);
             border: none;
             box-shadow: none;
-        }
-        label {
-            color: #f3fff9;
-            text-shadow: 0 1px 3px rgba(0,0,0,0.95), 0 0 6px rgba(0,0,0,0.75);
         }
         """
         provider = Gtk.CssProvider()
@@ -200,19 +239,54 @@ class Overlay(Gtk.Window):
 
         self._cpu_prev = None
         self.connect("realize", self._place)
-        self.connect("draw", self._on_draw)
         self.connect("destroy", Gtk.main_quit)
         self.show_all()
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1, self._toggle)
         GLib.timeout_add(REFRESH_MS, self._tick)
         self._tick()
 
-    def _on_draw(self, _widget, cr):
-        cr.set_source_rgba(0, 0, 0, 0)
+    def _layout(self, widget=None):
+        widget = widget or self.canvas
+        layout = widget.create_pango_layout()
+        layout.set_font_description(self.font)
+        layout.set_text(self.text, -1)
+        return layout
+
+    def _render(self):
+        """Render pixel-style text with a drop shadow on a fully transparent surface."""
+        layout = self._layout()
+        tw, th = layout.get_pixel_size()
+        w, h = tw + PAD * 2 + 2, th + PAD * 2 + 2
+        surface = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+        cr = cairo.Context(surface)
         cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
         cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
-        return False
+        # Minecraft-like hard 1px/2px dark shadow so text stays readable on any wallpaper.
+        cr.move_to(PAD + 1, PAD + 2)
+        cr.set_source_rgba(0, 0, 0, 0.85)
+        PangoCairo.show_layout(cr, layout)
+        cr.move_to(PAD, PAD)
+        cr.set_source_rgb(1.0, 1.0, 1.0)
+        PangoCairo.show_layout(cr, layout)
+        return surface, w, h
+
+    def _on_draw(self, _widget, cr):
+        surface, w, h = self._render()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_surface(surface, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        # Click-through and real transparency even without a compositor.
+        win = self.get_window()
+        if win is not None:
+            try:
+                win.input_shape_combine_region(cairo.Region(), 0, 0)
+                win.shape_combine_region(alpha_region(surface), 0, 0)
+            except Exception:
+                pass
+        return True
 
     def _place(self, _w=None):
         # Enable RGBA visual for real transparency when compositor is active.
@@ -223,19 +297,11 @@ class Overlay(Gtk.Window):
         display = Gdk.Display.get_default()
         monitor = display.get_primary_monitor() or display.get_monitor(0)
         geom = monitor.get_geometry()
-        # Click-through: do not steal mouse clicks from windows behind the overlay.
-        try:
-            win = self.get_window()
-            if win is not None:
-                empty = cairo.Region()
-                win.input_shape_combine_region(empty, 0, 0)
-        except Exception:
-            pass
         # place after realization so size is known
         GLib.idle_add(self._place_now, geom)
 
     def _place_now(self, geom):
-        # Top-left corner, just below the floating top panel.
+        # Top-left corner, just below the top panel.
         x = geom.x + 12
         y = geom.y + 48
         self.move(max(geom.x, x), max(geom.y, y))
@@ -259,15 +325,16 @@ class Overlay(Gtk.Window):
             self._fps_cache = host_fps()
             self._fps_at = now_ts
         fps = self._fps_cache
-        self.label.set_text(
+        self.text = (
             f"CPU  {cpu:5.1f}%\n"
             f"RAM  {memp:5.1f}%  {used:.1f}/{total:.1f}G\n"
             f"LOAD {la}\n"
             f"FPS  {fps}\n"
             f"{now}"
         )
-        # keep anchored to top-right as size changes
-        self._place()
+        tw, th = self._layout().get_pixel_size()
+        self.set_size_request(tw + PAD * 2 + 2, th + PAD * 2 + 2)
+        self.canvas.queue_draw()
         return True
 
 

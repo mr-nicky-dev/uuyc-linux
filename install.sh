@@ -616,6 +616,12 @@ else
 fi
 
 echo "[8/8] tune host (h264/cpu, no-blank now) + command"
+# Minecraft-style pixel font for the FPS overlay (OFL-1.1, bundled offline).
+install -d -o root -g root -m 0755 /usr/local/share/fonts/uuyc
+install -o root -g root -m 0644 "$HERE/assets/Monocraft.ttf" /usr/local/share/fonts/uuyc/Monocraft.ttf
+install -d -o root -g root -m 0755 /usr/share/doc/uuyc-linux
+install -o root -g root -m 0644 "$HERE/assets/Monocraft-OFL.txt" /usr/share/doc/uuyc-linux/Monocraft-OFL.txt
+command -v fc-cache >/dev/null 2>&1 && fc-cache -f /usr/local/share/fonts/uuyc >/dev/null 2>&1 || true
 install -o root -g root -m 0755 "$HERE/scripts/uuyc" /usr/local/bin/uuyc
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-activity" /usr/local/bin/uuyc-activity
 install -o root -g root -m 0755 "$HERE/scripts/uuyc-overlay.py" /usr/local/bin/uuyc-overlay
